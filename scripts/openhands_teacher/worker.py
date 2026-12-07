@@ -14,6 +14,7 @@ sys.path.insert(0, "/run/trajfix/site")
 import q3_inside
 from q3_inside import Terminal
 from openhands_aci.editor.editor import OHEditor
+from openhands_aci.editor.exceptions import ToolError
 
 REPO = Path("/testbed")
 
@@ -119,7 +120,7 @@ class Checkout:
                     with redirect_stdout(sys.stderr):
                         ans = self.editor(**args)
                     response = {"content": ans.output or ans.error or "", "rc": 1 if ans.error else 0}
-                except (ValueError, OSError) as ex:
+                except (ToolError, ValueError, OSError) as ex:
                     response = {"content": str(ex), "rc": 1, "tool_error": True}
             else:
                 raise ValueError("Unknown actor tool")
@@ -155,6 +156,8 @@ def main():
     global REPO
     mode, head, workdir, profile = sys.argv[1:5]
     REPO = Path(workdir)
+    if mode == "actor":
+        os.environ.update(PAGER="cat", GIT_PAGER="cat")
     q3_inside.ROOT = REPO
     available = sorted(os.sched_getaffinity(0))
     slot = int(head[:8], 16) % len(available)

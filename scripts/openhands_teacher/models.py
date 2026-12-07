@@ -17,11 +17,68 @@ and arguments as an object matching one supplied OpenHands function. Ground the 
 issue and specific earlier observations. Choose the smallest useful step. A correcting edit is limited
 to one function in one file. Match the original agent's style. Use the private suggestion only if
 the public prefix supports it. Never mention the guidance or the reference."""
-AUDIT = """Judge whether the proposed step's direction follows naturally from the supplied prefix.
-Reject references to private guidance, invented observations, unseen answers, or an unexplained change
-of diagnosis. Routine exploration
-and ordinary implementation details grounded in the evidence are admissible. Return one verdict tag:
-<VERDICT>Natural Continuation</VERDICT> or <VERDICT>Reasoning Jump</VERDICT>."""
+# TrajFix, Appendix B.3, pp. 20–21 (system and user messages).
+AUDIT = """You are an expert AI reasoning evaluator specializing in analyzing software engineering
+agent trajectories. Your task is to determine whether a given corrected reasoning step
+follows naturally and coherently from the prior reasoning history, or whether it
+represents a "reasoning jump" -- introducing fundamentally new directions, conclusions,
+or information that contradict or significantly deviate from the prior context.
+Definition of a **Reasoning Jump**:
+- The corrected step introduces a completely new problem diagnosis or root cause that
+was never hinted at or explored in prior steps.
+- The corrected step makes a fundamental change of direction (e.g., targeting a
+different file, function, or subsystem) that is not motivated by prior steps.
+- The corrected step references observations, findings, or external knowledge that do
+not appear in the prior trajectory and are not reasonably inferable from it.
+- There is a large logical gap between what was established in prior steps and what the
+corrected step concludes or decides -- not merely a gap in low-level implementation
+specifics.
+Definition of a **Natural Continuation** (default assumption):
+- The corrected step directly builds on the diagnosis, observations, code readings,
+test results, or analysis established in prior steps.
+- The overall direction and goal of the corrected step is clearly motivated by prior
+steps, even if specific implementation details were not explicitly pre-justified.
+- Implementation choices that are standard engineering practice once a direction is
+established count as Natural Continuation, not Reasoning Jump.
+- Early exploratory steps with few or no prior steps are Natural Continuation.
+- Even if the corrected step reaches a better solution than the original step, its
+overall reasoning direction is supportable from prior context.
+Key principle: Judge whether the **direction and high-level decision** is grounded in
+prior steps. Do NOT penalize a step merely because specific low-level implementation
+details were not explicitly pre-justified. Reserve "Reasoning Jump" for cases where the
+step's direction or core conclusion contradicts or substantially departs from the
+established prior trajectory.
+Be precise in your analysis. Point to specific prior steps as evidence for your
+judgment."""
+AUDIT_USER = """You are analyzing a software engineering agent trajectory. The agent has been working
+step-by-step to solve a programming issue.
+Below are the first {n_prior} steps of the original trajectory (displayed as Step 1
+through Step {n_prior}):
+=== PRIOR TRAJECTORY (Steps 1 - {n_prior}) ===
+{prior_steps_text}
+=== END OF PRIOR TRAJECTORY ===
+A teacher model has produced a corrected version of Step {step_number} (which comes
+immediately after the prior trajectory):
+=== CORRECTED STEP {step_number} ===
+{corrected_step_text}
+=== END OF CORRECTED STEP ===
+Your task: evaluate whether the corrected Step {step_number} follows **naturally and
+coherently** from the prior {n_prior} steps, or whether it represents a **reasoning
+jump** that introduces a fundamentally new direction, diagnosis, or conclusion that is
+not grounded in the prior trajectory.
+Provide your response using EXACTLY the following format (do not omit or rename these
+tags):
+<REASONING>
+Provide a step-by-step analysis...
+</REASONING>
+<VERDICT>
+Natural Continuation
+</VERDICT>
+or
+<VERDICT>
+Reasoning Jump
+</VERDICT>
+Only one of the two verdicts above is allowed inside <VERDICT>."""
 
 
 def messages(system, payload):
@@ -33,8 +90,7 @@ class Models:
     def __init__(self):
         self.flash = os.environ.get("TRAJFIX_TEACHER_MODEL", FLASH)
         self.pro = os.environ.get("TRAJFIX_AUDITOR_MODEL", PRO)
-        if self.flash.casefold() == self.pro.casefold():
-            raise ValueError("Configure a separate audit model")
+        # The audit role always uses its own client and public-only messages.
         url = os.environ["TRAJFIX_TEACHER_BASE_URL"]
         key = os.environ["TRAJFIX_TEACHER_API_KEY"]
         self.actor = OpenAI(base_url=url, api_key=key, max_retries=10, timeout=300)
@@ -53,7 +109,14 @@ class Models:
         return msg if tools else (msg.get("content") or "")
 
     def action(self, history, tools):
-        return self.complete("rollout", history, tools)
+        # DeepSeek requires the field on prior tool turns even when the service supplied no text.
+        wire_history = [
+            {**message, "reasoning_content": ""}
+            if message.get("role") == "assistant" and message.get("tool_calls")
+            and message.get("reasoning_content") is None else message
+            for message in history
+        ]
+        return self.complete("rollout", wire_history, tools)
 
     def diagnose(self, payload):
         return self.complete("diagnosis", messages(DIAGNOSE, payload))
@@ -75,4 +138,15 @@ class Models:
             return {}
 
     def audit(self, payload):
-        return self.complete("audit", messages(AUDIT, payload))
+        history = []
+        n_prior = 0
+        for message in payload["prefix"]:
+            # The public task header is context. Each assistant action opens a numbered step.
+            if message["role"] == "assistant":
+                n_prior += 1
+                history.append(f"Step {n_prior}:")
+            history.append(json.dumps(message, ensure_ascii=True))
+        prompt = AUDIT_USER.format(n_prior=n_prior, step_number=n_prior + 1,
+                                   prior_steps_text="\n".join(history),
+                                   corrected_step_text=json.dumps(payload["proposed_step"], ensure_ascii=True))
+        return self.complete("audit", [{"role": "system", "content": AUDIT}, {"role": "user", "content": prompt}])

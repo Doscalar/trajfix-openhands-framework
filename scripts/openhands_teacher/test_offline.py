@@ -11,7 +11,7 @@ from box import fresh_box
 import cli
 from native import Session
 from task import FLASH, PRO, RUNTIME, ROOT, Task, digest, read, save
-from workflow import collect, examples, repair_round, replay, stable_observation
+from workflow import collect, examples, parse_audit, repair_round, replay, stable_observation
 
 NAME = "/testbed/count.py"
 BASE = "def next_value(n):\n    return n\n\n\ndef echo(text):\n    return text\n"
@@ -27,6 +27,10 @@ def edit(old, new):
     return tool("str_replace_editor", {"command": "str_replace", "path": NAME, "old_str": old, "new_str": new})
 
 
+def audit_text(reason, conclusion):
+    return f"<REASONING>{reason}</REASONING>\n<VERDICT>{conclusion}</VERDICT>"
+
+
 class Scripted:
     flash = FLASH
     pro = PRO
@@ -39,7 +43,8 @@ class Scripted:
 
     @staticmethod
     def public(payload):
-        assert "PRIVATE_DIAG" not in json.dumps(payload) and "private_oracle_check" not in json.dumps(payload)
+        text = json.dumps(payload)
+        assert all(hidden not in text for hidden in ("PRIVATE_DIAG", "private_oracle_check", "PRIVATE_AUDIT"))
 
     def action(self, history, schemas):
         self.public(history)
@@ -77,7 +82,9 @@ class Scripted:
         self.public(payload)
         assert set(payload) == {"prefix", "proposed_step"}
         self.audits += 1
-        return "<VERDICT>" + ("Reasoning Jump" if self.audits == 1 else "Natural Continuation") + "</VERDICT>"
+        if self.audits == 1:
+            return audit_text("PRIVATE_AUDIT: Step 2 supplies no evidence for a different issue.", "Reasoning Jump")
+        return audit_text("PRIVATE_AUDIT: The edit follows the function read in Step 2.", "Natural Continuation")
 
 
 def make_task(folder):
@@ -119,6 +126,156 @@ def make_task(folder):
     return path
 
 
+class AuditContract(unittest.TestCase):
+    """Fixed messages only. These checks never call a model, collect a trace or execute a tool."""
+
+    def test_cargo_replay_changes_only_elapsed_time(self):
+        from workflow import stable_observation
+        message = {"role": "tool", "content": "    Finished ~test~ profile [unoptimized + debuginfo] target(s) in 6.77s\npassed: 2"}
+        message["content"] = message["content"].replace("~", chr(96))
+        first = stable_observation(message)
+        for before, after, equal in (("6.77s", "6.39s", True), ("passed: 2", "passed: 1", False),
+                                      ("unoptimized", "optimized", False), ("Finished", "Failed", False)):
+            other = {**message, "content": message["content"].replace(before, after)}
+            self.assertEqual(first == stable_observation(other), equal)
+
+    def test_resume_uses_the_saved_review_and_action(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+        from native import native_message
+
+        model = Mock()
+        schema = [{"type": "function", "function": {"name": "finish", "parameters": {"type": "object"}}}]
+        step = native_message(tool("finish", {}), schema, 1)
+        source = {"id": "base", "header": [], "steps": [{"action": step}], "tools": schema}
+        diag = {"error_step": 1, "error_reason": "ended too early", "suggested_action": "inspect"}
+        audit = {"proposal": step, **parse_audit(audit_text("Grounded in the visible issue.", "Natural Continuation"))}
+        saved = {"source": "base", "status": "unreplayable", "detail": {"reason": "prefix_replay_mismatch"},
+                 "diagnosis": diag, "audit": [audit]}
+        with patch("workflow.Session"), patch("workflow.replay", return_value={"reason": "prefix_replay_mismatch"}) as check:
+            out = repair_round(None, model, source, None, "repair1_round1", lambda *unused: nullcontext(None),
+                               resume_approved=saved)
+        check.assert_called_once()
+        self.assertEqual(out["status"], "unreplayable")
+        self.assertEqual(out["audit"], [audit])
+        self.assertEqual(model.mock_calls, [])
+
+    def test_deepseek_tool_history_preserves_empty_reasoning(self):
+        from models import Models
+        from native import native_message
+
+        schema = [{"type": "function", "function": {"name": "finish", "parameters": {"type": "object"}}}]
+        base = tool("finish", {})
+        blank = native_message({**base, "reasoning_content": ""}, schema, 1)
+        known = native_message({**base, "reasoning_content": "Visible evidence."}, schema, 2)
+        absent = native_message(base, schema, 3)
+        model = Models.__new__(Models)
+        with patch.object(model, "complete", return_value={}) as send:
+            model.action([blank, known, absent], schema)
+        wire = send.call_args.args[1]
+        self.assertEqual([m["reasoning_content"] for m in wire], ["", "Visible evidence.", ""])
+        self.assertIn("reasoning_content", blank)
+        self.assertNotIn("reasoning_content", absent)
+
+    def test_shared_model_keeps_two_role_clients(self):
+        from models import Models
+        import os
+
+        first, second = object(), object()
+        env = {"TRAJFIX_TEACHER_MODEL": "deepseek-flash", "TRAJFIX_AUDITOR_MODEL": "deepseek-flash",
+               "TRAJFIX_TEACHER_BASE_URL": "https://offline.invalid/v1", "TRAJFIX_TEACHER_API_KEY": "offline"}
+        with patch.dict(os.environ, env), patch("models.OpenAI", side_effect=[first, second]):
+            pair = Models()
+        self.assertEqual(pair.flash, pair.pro)
+        self.assertIs(pair.actor, first)
+        self.assertIs(pair.auditor, second)
+
+    def test_prompt_numbers_actions_and_preserves_their_observations(self):
+        from models import AUDIT, Models
+
+        model = Models.__new__(Models)
+        header = [{"role": "system", "content": "public header"}, {"role": "user", "content": "public issue"}]
+        prefix = [*header, tool("execute_bash", {"command": "pwd"}),
+                  {"role": "tool", "content": "seen {step_number}"},
+                  tool("str_replace_editor", {"command": "view", "path": NAME}),
+                  {"role": "tool", "content": "opened count.py"}]
+        for prior, count in [(prefix, 2), (header, 0)]:
+            with self.subTest(prior_steps=count), patch.object(model, "complete", return_value="fixed") as send:
+                payload = {"prefix": prior, "proposed_step": tool("finish", {}, "proposed explanation"),
+                           "reference_patch": "PRIVATE_ORACLE", "previous_diagnosis": "PRIVATE_DIAG"}
+                self.assertEqual(model.audit(payload), "fixed")
+                role, messages = send.call_args.args
+                self.assertEqual(role, "audit")
+                self.assertEqual(messages[0], {"role": "system", "content": AUDIT})
+                self.assertEqual([m["role"] for m in messages], ["system", "user"])
+                prompt = messages[1]["content"]
+                self.assertIn(f"=== PRIOR TRAJECTORY (Steps 1 - {count}) ===", prompt)
+                self.assertIn(f"=== CORRECTED STEP {count + 1} ===", prompt)
+                history, rest = prompt.split("=== END OF PRIOR TRAJECTORY ===")
+                self.assertIn("public issue", history)
+                self.assertNotIn("proposed explanation", history)
+                self.assertIn("proposed explanation", rest)
+                self.assertEqual(history.count("Step 1:\n"), int(count > 0))
+                if count:
+                    self.assertLess(history.index("Step 1:\n"), history.index("seen {step_number}"))
+                    self.assertLess(history.index("seen {step_number}"), history.index("Step 2:\n"))
+                    self.assertIn("opened count.py", history)
+                self.assertNotIn("PRIVATE_", str(messages))
+                self.assertIn("<REASONING>", rest)
+                self.assertIn("<VERDICT>", rest)
+
+    def test_audit_requires_one_reason_and_one_allowed_verdict(self):
+        reason = "Step 2 shows count < 2 & the value is unsigned.\nThe proposed check uses that evidence."
+        for conclusion, expected in (("Natural Continuation", "NATURAL"), ("Reasoning Jump", "JUMP")):
+            text = audit_text(reason, conclusion)
+            self.assertEqual(parse_audit(text), {"verdict": expected, "reasoning": reason, "report": text})
+        valid = audit_text(reason, "Natural Continuation")
+        invalid = ["<VERDICT>Natural Continuation</VERDICT>", "<REASONING>evidence</REASONING>",
+                   audit_text(" \n ", "Natural Continuation"), audit_text(reason, "Maybe"),
+                   "<VERDICT>Reasoning Jump</VERDICT><REASONING>late reason</REASONING>",
+                   valid + "<VERDICT>Reasoning Jump</VERDICT>", "<REASONING>first</REASONING>" + valid]
+        for text in invalid:
+            with self.subTest(text=text):
+                self.assertEqual(parse_audit(text), {"verdict": "INVALID", "reasoning": None, "report": text})
+
+    def test_only_a_reasoned_natural_verdict_reaches_replay(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+
+        models = Mock()
+        models.diagnose.return_value = json.dumps({"error_step": 1, "error_analysis": "ended early",
+                                                    "error_reason": "unfinished", "suggested_action": "inspect"})
+        models.correct.return_value = tool("finish", {})
+        models.audit.side_effect = ["<VERDICT>Natural Continuation</VERDICT>",
+                                    audit_text("PRIVATE_AUDIT: unsupported.", "Reasoning Jump"),
+                                    audit_text("PRIVATE_AUDIT: supported.", "Natural Continuation")]
+        source = {"id": "base", "header": [], "steps": [{"action": tool("finish", {}), "observation": None}],
+                  "tools": [{"type": "function", "function": {"name": "finish",
+                             "parameters": {"type": "object", "properties": {}}}}]}
+        task = SimpleNamespace(issue="public issue", gold="PRIVATE_ORACLE", test_patch="PRIVATE_TEST")
+        factory = Mock(return_value=nullcontext(None))
+        with patch("workflow.Session") as session, patch("workflow.replay", return_value={"reason": "stop fixture"}) as replay_mock:
+            result = repair_round(task, models, source, None, "fixture", factory)
+            replay_mock.assert_called_once()
+            session.return_value.rollout.assert_not_called()
+        self.assertEqual(models.correct.call_count, 3)
+        factory.assert_called_once_with(task, "actor")
+        self.assertEqual([a["verdict"] for a in result["audit"]], ["INVALID", "JUMP", "NATURAL"])
+        self.assertEqual(result["audit"][-1]["reasoning"], "PRIVATE_AUDIT: supported.")
+
+    def test_private_review_is_excluded_from_the_export(self):
+        trace = {"tools": [], "header": [{"role": "user", "content": "public issue"}],
+                 "steps": [{"action": tool("finish", {}), "observation": None}], "stop": "finish",
+                 "score": {"passed": True}}
+        record = {"audit": [parse_audit(audit_text("PRIVATE_AUDIT: visible evidence.", "Natural Continuation"))],
+                  "trace": trace}
+        index = {"id": "example", "sets": {"Recovered": ["repair1_round1"]}}
+        with patch("workflow.read", side_effect=[index, record]):
+            row, = examples(Path("unused"), "Recovered")
+        self.assertNotIn("PRIVATE_AUDIT", json.dumps(row))
+        self.assertIn("public issue", json.dumps(row["messages"]))
+
+
 class OfflineTeacher(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -132,6 +289,15 @@ class OfflineTeacher(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
+
+    def test_editor_rejection_is_a_tool_observation(self):
+        with fresh_box(self.task, "actor") as box:
+            session = Session(self.task, Scripted(), box)
+            first = session.step(edit("    return", "    yield"))
+            self.assertEqual(first["observation"]["role"], "tool")
+            self.assertIn("Multiple occurrences", first["observation"]["content"])
+            after = session.step(tool("execute_bash", {"command": "pwd"}))
+            self.assertIn("/testbed", after["observation"]["content"])
 
     def test_collection_repair_controls_and_export(self):
         results = self.folder / "results"
@@ -230,7 +396,7 @@ class OfflineTeacher(unittest.TestCase):
             return tool("finish", {})
         def reject(_):
             m.audits += 1
-            return "<VERDICT>Reasoning Jump</VERDICT>"
+            return audit_text("The prior steps did not establish that diagnosis.", "Reasoning Jump")
         m.diagnose, m.correct, m.audit = diag, correction, reject
         result = repair_round(self.task, m, source, None, "repair1_round1",
                               lambda *a: self.fail("A rejected action opened a sandbox"))
@@ -246,7 +412,7 @@ class OfflineTeacher(unittest.TestCase):
         def respond(request):
             body = json.loads(request.content)
             requests.append(body)
-            message = tool("finish", {}) if "tools" in body else {"role": "assistant", "content": "<VERDICT>Natural Continuation</VERDICT>"}
+            message = tool("finish", {}) if "tools" in body else {"role": "assistant", "content": audit_text("Consistent with the public prefix.", "Natural Continuation")}
             if "available_tools" in body["messages"][-1]["content"]:
                 public = {"step_number":1, "reasoning":"The prefix supports inspection.",
                           "tool_call":{"name":"finish", "arguments":{}}, "rationale":"PRIVATE_RATIONALE"}

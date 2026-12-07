@@ -49,7 +49,7 @@ def native_message(raw, schemas, index):
     out = {"role": "assistant", "content": text_content(raw.get("content")) or None,
            "tool_calls": [{"id": f"call_{index}", "type": "function", "function": {
                "name": fn["name"], "arguments": json.dumps(args, ensure_ascii=False, sort_keys=True)}}]}
-    if raw.get("reasoning_content"):
+    if isinstance(raw.get("reasoning_content"), str):
         out["reasoning_content"] = raw["reasoning_content"]
     return out
 
@@ -91,7 +91,7 @@ class NativeLLM:
         else:
             raw, self.injected = self.injected, None
         self.last = native_message(raw, tools, self.index)
-        if self.last.get("reasoning_content"):
+        if "reasoning_content" in self.last:
             self.reasons[self.last["tool_calls"][0]["id"]] = self.last["reasoning_content"]
         return ModelResponse(id="response_" + str(self.index), model=self.models.flash,
                              choices=[{"index": 0, "message": self.last, "finish_reason": "tool_calls"}])

@@ -39,11 +39,20 @@ def diagnose(task, trace, previous, models):
     return None
 
 
-def verdict(text):
-    found = re.findall(r"<VERDICT>\s*(Natural Continuation|Reasoning Jump)\s*</VERDICT>", text, re.I)
-    if len(found) != 1:
-        return "INVALID"
-    return "NATURAL" if found[0].casefold() == "natural continuation" else "JUMP"
+_AUDIT_RESPONSE = re.compile(
+    r"\s*<REASONING>(.*?)</REASONING>\s*<VERDICT>\s*(Natural Continuation|Reasoning Jump)\s*</VERDICT>\s*",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def parse_audit(text):
+    match = _AUDIT_RESPONSE.fullmatch(text) if isinstance(text, str) else None
+    if match:
+        reasoning = match.group(1).strip()
+        if reasoning and not re.search(r"</?(?:REASONING|VERDICT)>", reasoning, re.IGNORECASE):
+            mark = "NATURAL" if match.group(2).casefold() == "natural continuation" else "JUMP"
+            return {"verdict": mark, "reasoning": reasoning, "report": text}
+    return {"verdict": "INVALID", "reasoning": None, "report": text}
 
 
 _TIME = re.compile(r"(?im)^(?P<prefix>(?:[=\s]*[^\n]*\b(?:passed|failed|skipped|deselected|errors?)\b"
@@ -51,9 +60,16 @@ _TIME = re.compile(r"(?im)^(?P<prefix>(?:[=\s]*[^\n]*\b(?:passed|failed|skipped|
                    r"\d+(?:\.\d+)?(?P<unit>[ \t]*(?:s\b|seconds?\b))(?=[ \t=]*$)")
 
 
+_CARGO_ELAPSED = re.compile(
+    r"(?m)^(?P<prefix>[ \t]*Finished \x60[^\x60\n]+\x60 profile(?: \[[^\]\n]+\])? target\(s\) in )"
+    r"\d+(?:\.\d+)?(?P<unit>ms|s)(?=[ \t]*$)"
+)
+
+
 def stable_observation(message):
     result = dict(message)
     result["content"] = _TIME.sub(r"\g<prefix><duration>\g<unit>", result["content"])
+    result["content"] = _CARGO_ELAPSED.sub(r"\g<prefix><duration>\g<unit>", result["content"])
     return result
 
 
@@ -88,31 +104,51 @@ def fresh(task, models, label, factory):
     return record_trace(result, label, None, "base", task, factory)
 
 
-def repair_round(task, models, source, previous, label, factory):
-    diag = diagnose(task, source, previous, models)
-    if diag is None:
-        return {"status": "invalid_diagnosis", "source": source["id"]}
+def repair_round(task, models, source, previous, label, factory, *, resume_approved=None):
+    audits = []
+    if resume_approved is None:
+        diag = diagnose(task, source, previous, models)
+        if diag is None:
+            return {"status": "invalid_diagnosis", "source": source["id"]}
+    else:
+        if (resume_approved["source"] != source["id"] or resume_approved["status"] != "unreplayable"
+                or resume_approved.get("detail", {}).get("reason") != "prefix_replay_mismatch"):
+            raise ValueError("Only an interrupted prefix replay may resume from a saved proposal")
+        diag = copy.deepcopy(resume_approved["diagnosis"])
+        audits = copy.deepcopy(resume_approved["audit"])
+        if not 0 < len(audits) <= PROPOSALS:
+            raise ValueError("Invalid saved proposal budget")
+        last = audits[-1]
+        if (last.get("verdict") != "NATURAL" or parse_audit(last.get("report"))["verdict"] != "NATURAL"
+                or "edit_scope" in last or not (previous["error_step"] if previous else 0) < diag["error_step"] <= len(source["steps"])):
+            raise ValueError("No unexecuted, independently approved correction to resume")
     index = diag["error_step"]
     prefix = messages_before(source, index - 1)
     correction_input = {"prefix": prefix, "wrong_step": source["steps"][index-1]["action"],
                         "step": index, "error_reason": diag["error_reason"], "suggested_action": diag["suggested_action"]}
-    audits = []
     outcome = {"source": source["id"], "diagnosis": diag, "audit": audits}
-    for _ in range(PROPOSALS):
-        raw = models.correct(correction_input, source["tools"])
-        try:
-            proposal = native_message(raw, source["tools"], index)
-            if not (proposal.get("reasoning_content") or proposal.get("content")):
-                raise BadAction("Missing prefix-grounded explanation")
-        except BadAction as exc:
-            audits.append({"verdict": "INVALID", "reason": str(exc)})
-            continue
-        evaluation = models.audit({"prefix": prefix, "proposed_step": proposal})
-        mark = verdict(evaluation)
-        audit = {"verdict": mark, "report": evaluation, "proposal": proposal}
-        audits.append(audit)
-        if mark != "NATURAL":
-            continue
+    first_slot = len(audits) - 1 if resume_approved is not None else 0
+    for _ in range(first_slot, PROPOSALS):
+        if resume_approved is not None:
+            audit = audits[-1]
+            proposal = native_message(audit["proposal"], source["tools"], index)
+            if proposal != audit["proposal"]:
+                raise ValueError("Saved action differs from its audited OpenHands representation")
+            resume_approved = None
+        else:
+            raw = models.correct(correction_input, source["tools"])
+            try:
+                proposal = native_message(raw, source["tools"], index)
+                if not (proposal.get("reasoning_content") or proposal.get("content")):
+                    raise BadAction("Missing prefix-grounded explanation")
+            except BadAction as exc:
+                audits.append({"verdict": "INVALID", "reason": str(exc)})
+                continue
+            evaluation = models.audit({"prefix": prefix, "proposed_step": proposal})
+            audit = {**parse_audit(evaluation), "proposal": proposal}
+            audits.append(audit)
+            if audit["verdict"] != "NATURAL":
+                continue
         with factory(task, "actor") as box:
             session = Session(task, models, box)
             mismatch = replay(session, source, index - 1)
