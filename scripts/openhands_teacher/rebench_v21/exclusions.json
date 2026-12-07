@@ -1,0 +1,439 @@
+{
+  "aliases": {
+    "6to5/6to5": "babel/babel",
+    "charliermarsh/ruff": "astral-sh/ruff",
+    "developit/preact": "preactjs/preact",
+    "facebook/immutable-js": "immutable-js/immutable-js",
+    "friendsofphp/php-cs-fixer": "php-cs-fixer/php-cs-fixer",
+    "krausefx/fastlane": "fastlane/fastlane",
+    "markphelps/flipt": "flipt-io/flipt",
+    "mholt/caddy": "caddyserver/caddy",
+    "mitsuhiko/flask": "pallets/flask",
+    "mzabriskie/axios": "axios/axios",
+    "netflix/rxjava": "reactivex/rxjava",
+    "pycqa/pylint": "pylint-dev/pylint",
+    "requests/requests": "psf/requests",
+    "rzwitserloot/lombok": "projectlombok/lombok",
+    "spf13/hugo": "gohugoio/hugo",
+    "stedolan/jq": "jqlang/jq",
+    "vector-im/element-web": "element-hq/element-web",
+    "vector-im/riot-web": "element-hq/element-web",
+    "vuejs/vue-next": "vuejs/core"
+  },
+  "multilingual": [
+    "apache/druid",
+    "apache/lucene",
+    "astral-sh/ruff",
+    "axios/axios",
+    "babel/babel",
+    "briannesbitt/carbon",
+    "burntsushi/ripgrep",
+    "caddyserver/caddy",
+    "facebook/docusaurus",
+    "faker-ruby/faker",
+    "fastlane/fastlane",
+    "fluent/fluentd",
+    "fmtlib/fmt",
+    "gin-gonic/gin",
+    "gohugoio/hugo",
+    "google/gson",
+    "hashicorp/terraform",
+    "immutable-js/immutable-js",
+    "javaparser/javaparser",
+    "jekyll/jekyll",
+    "jordansissel/fpm",
+    "jqlang/jq",
+    "laravel/framework",
+    "micropython/micropython",
+    "mrdoob/three.js",
+    "nlohmann/json",
+    "nushell/nushell",
+    "php-cs-fixer/php-cs-fixer",
+    "phpoffice/phpspreadsheet",
+    "preactjs/preact",
+    "projectlombok/lombok",
+    "prometheus/prometheus",
+    "reactivex/rxjava",
+    "redis/redis",
+    "rubocop/rubocop",
+    "sharkdp/bat",
+    "tokio-rs/axum",
+    "tokio-rs/tokio",
+    "uutils/coreutils",
+    "valkey-io/valkey",
+    "vuejs/core"
+  ],
+  "pro": [
+    "ansible/ansible",
+    "element-hq/element-web",
+    "flipt-io/flipt",
+    "future-architect/vuls",
+    "gravitational/teleport",
+    "internetarchive/openlibrary",
+    "navidrome/navidrome",
+    "nodebb/nodebb",
+    "protonmail/webclients",
+    "qutebrowser/qutebrowser",
+    "tutao/tutanota"
+  ],
+  "repositories": {
+    "ansible/ansible": {
+      "canonical": "ansible/ansible",
+      "github_id": 3638964,
+      "requested": "ansible/ansible"
+    },
+    "apache/druid": {
+      "canonical": "apache/druid",
+      "github_id": 6358188,
+      "requested": "apache/druid"
+    },
+    "apache/lucene": {
+      "canonical": "apache/lucene",
+      "github_id": 341631350,
+      "requested": "apache/lucene"
+    },
+    "astral-sh/ruff": {
+      "canonical": "astral-sh/ruff",
+      "github_id": 523043277,
+      "requested": "astral-sh/ruff"
+    },
+    "astropy/astropy": {
+      "canonical": "astropy/astropy",
+      "github_id": 2081289,
+      "requested": "astropy/astropy"
+    },
+    "axios/axios": {
+      "canonical": "axios/axios",
+      "github_id": 23088740,
+      "requested": "axios/axios"
+    },
+    "babel/babel": {
+      "canonical": "babel/babel",
+      "github_id": 24560307,
+      "requested": "babel/babel"
+    },
+    "briannesbitt/carbon": {
+      "canonical": "briannesbitt/carbon",
+      "github_id": 5724990,
+      "requested": "briannesbitt/carbon"
+    },
+    "burntsushi/ripgrep": {
+      "canonical": "burntsushi/ripgrep",
+      "github_id": 53631945,
+      "requested": "burntsushi/ripgrep"
+    },
+    "caddyserver/caddy": {
+      "canonical": "caddyserver/caddy",
+      "github_id": 29207621,
+      "requested": "caddyserver/caddy"
+    },
+    "django/django": {
+      "canonical": "django/django",
+      "github_id": 4164482,
+      "requested": "django/django"
+    },
+    "element-hq/element-web": {
+      "canonical": "element-hq/element-web",
+      "github_id": 39487546,
+      "requested": "element-hq/element-web"
+    },
+    "facebook/docusaurus": {
+      "canonical": "meta/docusaurus",
+      "github_id": 94911145,
+      "requested": "facebook/docusaurus"
+    },
+    "faker-ruby/faker": {
+      "canonical": "faker-ruby/faker",
+      "github_id": 96395,
+      "requested": "faker-ruby/faker"
+    },
+    "fastlane/fastlane": {
+      "canonical": "fastlane/fastlane",
+      "github_id": 27442967,
+      "requested": "fastlane/fastlane"
+    },
+    "flipt-io/flipt": {
+      "canonical": "flipt-io/flipt",
+      "github_id": 72894587,
+      "requested": "flipt-io/flipt"
+    },
+    "fluent/fluentd": {
+      "canonical": "fluent/fluentd",
+      "github_id": 1918677,
+      "requested": "fluent/fluentd"
+    },
+    "fmtlib/fmt": {
+      "canonical": "fmtlib/fmt",
+      "github_id": 7056202,
+      "requested": "fmtlib/fmt"
+    },
+    "future-architect/vuls": {
+      "canonical": "future-architect/vuls",
+      "github_id": 54808920,
+      "requested": "future-architect/vuls"
+    },
+    "gin-gonic/gin": {
+      "canonical": "gin-gonic/gin",
+      "github_id": 20904437,
+      "requested": "gin-gonic/gin"
+    },
+    "gohugoio/hugo": {
+      "canonical": "gohugoio/hugo",
+      "github_id": 11180687,
+      "requested": "gohugoio/hugo"
+    },
+    "google/gson": {
+      "canonical": "google/gson",
+      "github_id": 32538871,
+      "requested": "google/gson"
+    },
+    "gravitational/teleport": {
+      "canonical": "gravitational/teleport",
+      "github_id": 31558937,
+      "requested": "gravitational/teleport"
+    },
+    "hashicorp/terraform": {
+      "canonical": "hashicorp/terraform",
+      "github_id": 17728164,
+      "requested": "hashicorp/terraform"
+    },
+    "immutable-js/immutable-js": {
+      "canonical": "immutable-js/immutable-js",
+      "github_id": 21413198,
+      "requested": "immutable-js/immutable-js"
+    },
+    "internetarchive/openlibrary": {
+      "canonical": "internetarchive/openlibrary",
+      "github_id": 69609,
+      "requested": "internetarchive/openlibrary"
+    },
+    "javaparser/javaparser": {
+      "canonical": "javaparser/javaparser",
+      "github_id": 2675355,
+      "requested": "javaparser/javaparser"
+    },
+    "jekyll/jekyll": {
+      "canonical": "jekyll/jekyll",
+      "github_id": 65252,
+      "requested": "jekyll/jekyll"
+    },
+    "jordansissel/fpm": {
+      "canonical": "jordansissel/fpm",
+      "github_id": 1217404,
+      "requested": "jordansissel/fpm"
+    },
+    "jqlang/jq": {
+      "canonical": "jqlang/jq",
+      "github_id": 5101141,
+      "requested": "jqlang/jq"
+    },
+    "laravel/framework": {
+      "canonical": "laravel/framework",
+      "github_id": 7548986,
+      "requested": "laravel/framework"
+    },
+    "matplotlib/matplotlib": {
+      "canonical": "matplotlib/matplotlib",
+      "github_id": 1385122,
+      "requested": "matplotlib/matplotlib"
+    },
+    "micropython/micropython": {
+      "canonical": "micropython/micropython",
+      "github_id": 15337142,
+      "requested": "micropython/micropython"
+    },
+    "mrdoob/three.js": {
+      "canonical": "mrdoob/three.js",
+      "github_id": 576201,
+      "requested": "mrdoob/three.js"
+    },
+    "mwaskom/seaborn": {
+      "canonical": "mwaskom/seaborn",
+      "github_id": 4704710,
+      "requested": "mwaskom/seaborn"
+    },
+    "navidrome/navidrome": {
+      "canonical": "navidrome/navidrome",
+      "github_id": 52481933,
+      "requested": "navidrome/navidrome"
+    },
+    "nlohmann/json": {
+      "canonical": "nlohmann/json",
+      "github_id": 11171548,
+      "requested": "nlohmann/json"
+    },
+    "nodebb/nodebb": {
+      "canonical": "nodebb/nodebb",
+      "github_id": 9603889,
+      "requested": "nodebb/nodebb"
+    },
+    "nushell/nushell": {
+      "canonical": "nushell/nushell",
+      "github_id": 186024298,
+      "requested": "nushell/nushell"
+    },
+    "pallets/flask": {
+      "canonical": "pallets/flask",
+      "github_id": 596892,
+      "requested": "pallets/flask"
+    },
+    "php-cs-fixer/php-cs-fixer": {
+      "canonical": "php-cs-fixer/php-cs-fixer",
+      "github_id": 4344257,
+      "requested": "php-cs-fixer/php-cs-fixer"
+    },
+    "phpoffice/phpspreadsheet": {
+      "canonical": "phpoffice/phpspreadsheet",
+      "github_id": 61490598,
+      "requested": "phpoffice/phpspreadsheet"
+    },
+    "preactjs/preact": {
+      "canonical": "preactjs/preact",
+      "github_id": 42283287,
+      "requested": "preactjs/preact"
+    },
+    "projectlombok/lombok": {
+      "canonical": "projectlombok/lombok",
+      "github_id": 221862,
+      "requested": "projectlombok/lombok"
+    },
+    "prometheus/prometheus": {
+      "canonical": "prometheus/prometheus",
+      "github_id": 6838921,
+      "requested": "prometheus/prometheus"
+    },
+    "protonmail/webclients": {
+      "canonical": "protonmail/webclients",
+      "github_id": 60692320,
+      "requested": "protonmail/webclients"
+    },
+    "psf/requests": {
+      "canonical": "psf/requests",
+      "github_id": 1362490,
+      "requested": "psf/requests"
+    },
+    "pydata/xarray": {
+      "canonical": "pydata/xarray",
+      "github_id": 13221727,
+      "requested": "pydata/xarray"
+    },
+    "pylint-dev/pylint": {
+      "canonical": "pylint-dev/pylint",
+      "github_id": 47671127,
+      "requested": "pylint-dev/pylint"
+    },
+    "pytest-dev/pytest": {
+      "canonical": "pytest-dev/pytest",
+      "github_id": 37489525,
+      "requested": "pytest-dev/pytest"
+    },
+    "qutebrowser/qutebrowser": {
+      "canonical": "qutebrowser/qutebrowser",
+      "github_id": 21244505,
+      "requested": "qutebrowser/qutebrowser"
+    },
+    "reactivex/rxjava": {
+      "canonical": "reactivex/rxjava",
+      "github_id": 7508411,
+      "requested": "reactivex/rxjava"
+    },
+    "redis/redis": {
+      "canonical": "redis/redis",
+      "github_id": 156018,
+      "requested": "redis/redis"
+    },
+    "rubocop/rubocop": {
+      "canonical": "rubocop/rubocop",
+      "github_id": 4095287,
+      "requested": "rubocop/rubocop"
+    },
+    "scikit-learn/scikit-learn": {
+      "canonical": "scikit-learn/scikit-learn",
+      "github_id": 843222,
+      "requested": "scikit-learn/scikit-learn"
+    },
+    "sharkdp/bat": {
+      "canonical": "sharkdp/bat",
+      "github_id": 130464961,
+      "requested": "sharkdp/bat"
+    },
+    "sphinx-doc/sphinx": {
+      "canonical": "sphinx-doc/sphinx",
+      "github_id": 28710753,
+      "requested": "sphinx-doc/sphinx"
+    },
+    "sympy/sympy": {
+      "canonical": "sympy/sympy",
+      "github_id": 640534,
+      "requested": "sympy/sympy"
+    },
+    "tokio-rs/axum": {
+      "canonical": "tokio-rs/axum",
+      "github_id": 372172254,
+      "requested": "tokio-rs/axum"
+    },
+    "tokio-rs/tokio": {
+      "canonical": "tokio-rs/tokio",
+      "github_id": 67836789,
+      "requested": "tokio-rs/tokio"
+    },
+    "tutao/tutanota": {
+      "canonical": "tutao/tutanota",
+      "github_id": 22344874,
+      "requested": "tutao/tutanota"
+    },
+    "uutils/coreutils": {
+      "canonical": "uutils/coreutils",
+      "github_id": 11847500,
+      "requested": "uutils/coreutils"
+    },
+    "valkey-io/valkey": {
+      "canonical": "valkey-io/valkey",
+      "github_id": 775743011,
+      "requested": "valkey-io/valkey"
+    },
+    "vuejs/core": {
+      "canonical": "vuejs/core",
+      "github_id": 137078487,
+      "requested": "vuejs/core"
+    }
+  },
+  "resolved_on": "2026-12-06",
+  "sources": {
+    "multilingual": {
+      "config": "default",
+      "dataset": "SWE-bench/SWE-bench_Multilingual",
+      "revision": "846e647b9f33c0b51b739d005d13d85493c9af09",
+      "split": "test",
+      "tasks": 300
+    },
+    "pro": {
+      "config": "v1",
+      "dataset": "ScaleAI/SWE-bench_Pro",
+      "revision": "2d52cb3df914a3fcf80c7f66738b3a88ae37fc50",
+      "split": "test",
+      "tasks": 731
+    },
+    "verified": {
+      "config": "default",
+      "dataset": "SWE-bench/SWE-bench_Verified",
+      "revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "split": "test",
+      "tasks": 500
+    }
+  },
+  "verified": [
+    "astropy/astropy",
+    "django/django",
+    "matplotlib/matplotlib",
+    "mwaskom/seaborn",
+    "pallets/flask",
+    "psf/requests",
+    "pydata/xarray",
+    "pylint-dev/pylint",
+    "pytest-dev/pytest",
+    "scikit-learn/scikit-learn",
+    "sphinx-doc/sphinx",
+    "sympy/sympy"
+  ]
+}

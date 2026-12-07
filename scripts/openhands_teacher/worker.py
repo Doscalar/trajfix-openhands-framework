@@ -11,6 +11,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, "/run/trajfix/site")
+import q3_inside
 from q3_inside import Terminal
 from openhands_aci.editor.editor import OHEditor
 
@@ -75,15 +76,19 @@ def scope(before, after):
 
 
 class Checkout:
-    def __init__(self, mode, head):
+    def __init__(self, mode, head, native=False):
         self.mode = mode
         self.head = head
         actual = git("rev-parse", "HEAD").stdout.decode().strip()
-        if actual != head or git("status", "--porcelain").stdout:
+        cleanliness = ["status", "--porcelain"]
+        if native:
+            cleanliness.append("--untracked-files=no")
+        if actual != head or git(*cleanliness).stdout:
             raise RuntimeError("Prepared image does not contain a clean checkout of the declared parent commit")
         self.index_dir = tempfile.TemporaryDirectory(dir="/tmp")
         self.index_env = dict(os.environ, GIT_INDEX_FILE=self.index_dir.name + "/index")
         git("read-tree", head, env=self.index_env)
+        self.export_base = self.tree() if native else head
         self.terminal = None
         self.editor = None
 
@@ -98,7 +103,7 @@ class Checkout:
         if op == "scope" and self.mode == "actor":
             return scope(req["before"], self.tree())
         if op == "export" and self.mode == "actor":
-            diff = git("diff", "--binary", "--no-ext-diff", self.head, self.tree()).stdout
+            diff = git("diff", "--binary", "--no-ext-diff", self.export_base, self.tree()).stdout
             return {"patch": diff.decode("utf-8", "surrogateescape")}
         if op == "tool" and self.mode == "actor":
             args = dict(req["args"])
@@ -147,13 +152,16 @@ class Checkout:
 
 
 def main():
-    mode, head = sys.argv[1:3]
+    global REPO
+    mode, head, workdir, profile = sys.argv[1:5]
+    REPO = Path(workdir)
+    q3_inside.ROOT = REPO
     available = sorted(os.sched_getaffinity(0))
     slot = int(head[:8], 16) % len(available)
     os.sched_setaffinity(0, {available[slot], available[(slot + 1) % len(available)]})
     resource.setrlimit(resource.RLIMIT_AS, (8 * 2**30, 8 * 2**30))
     signal.alarm(3600)
-    box = Checkout(mode, head)
+    box = Checkout(mode, head, native=(profile == 'v21'))
     print(json.dumps({"ready": True, "tree": box.tree()}), flush=True)
     for line in sys.stdin:
         data = json.loads(line)

@@ -19,6 +19,9 @@ def protocol():
     here = Path(__file__).resolve().parent
     sources = [p for p in sorted(here.glob("*.py")) if not p.name.startswith("test_")]
     sources += [here / "isolate.sh", here.parent / "q3add36" / "inside.py"]
+    native = here / "rebench_v21"
+    sources += sorted(p for p in native.rglob("*") if p.is_file() and p.suffix in (".py", ".json", ".sh")
+                      and not p.name.startswith("test_"))
     source_hash = digest([(str(p.relative_to(ROOT)), p.read_text()) for p in sources])
     return {"version": VERSION, "pipeline_sha256": source_hash,
             "openhands": importlib.metadata.version("openhands-ai"),
@@ -100,6 +103,8 @@ def export(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="command", required=True)
+    from rebench_v21 import entry
+    entry.arguments(cmds)
     cmds.add_parser("inspect", help="show the offline collection protocol")
     cmds.add_parser("check", help="exercise a temporary synthetic repository offline")
     one = cmds.add_parser("collect", help="run or resume one explicitly provided training task")
@@ -111,7 +116,9 @@ def main():
     args = parser.parse_args()
     if args.command == "check":
         os.execvp("unshare", ["unshare", "-Urn", sys.executable, "-B", str(Path(__file__).with_name("test_offline.py"))])
-    if args.command == "inspect":
+    if args.command.startswith("v21-"):
+        result = entry.run(args, protocol)
+    elif args.command == "inspect":
         result = protocol()
     elif args.command == "collect":
         result = collect_case(args)

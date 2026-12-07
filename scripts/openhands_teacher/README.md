@@ -2,6 +2,10 @@
 
 `bash scripts/openhands_teacher.sh inspect` 在项目根目录显示协议、OpenHands 版本和代码指纹。这个入口对应论文第 4.3 节的下游训练数据采集。第 3.2 节的 400 条失败轨迹比较使用另一种轮数设置。[TrajFix 第 4.3 节](https://openreview.net/pdf?id=sU2zvAm0va#page=8)
 
+## SWE-rebench V2.1
+
+V2.1 的原生镜像、测试命令、日志解析、实测对照和外部 400 题配额见 [V2.1 验证与抽样方案](rebench_v21/README.md)。`v21-prepare` 用于接入一题，`v21-verify` 用于独立验收，`v21-plan` 只显示方案。
+
 ## 准备一题
 
 采集入口接收预先准备的项目内 JSON 文件。每次处理一个 GitHub PR。可为同一批次并行提交不同题号。

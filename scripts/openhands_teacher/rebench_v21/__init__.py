@@ -1,0 +1,5 @@
+"""SWE-rebench V2.1 integration for the existing OpenHands task runner."""
+DATASET = "ibragim-bad/SWE-rebench-V2.1"
+REVISION = "26c0145ded93168b0d5d095420155901ad2d5a2f"
+UPSTREAM = "5792b7851d20bb30b60bf5841834cacd6ce07582"
+CALIBRATION = "0b01001001__spectree-64"

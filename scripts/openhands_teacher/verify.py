@@ -12,7 +12,10 @@ def test_results(task, box):
     return results
 
 
-def grade(task, patch, factory=fresh_box):
+def grade(task, patch, factory=fresh_box, *, output=None, inspect_unqualified=False):
+    if task.v21:
+        from rebench_v21.grade import grade as native_grade
+        return native_grade(task, patch, output=output, inspect_unqualified=inspect_unqualified)
     with factory(task, "verify") as box:
         applied = box.call("apply", patch=task.test_patch, kind="tests")
         if not applied["applied"]:
@@ -25,11 +28,14 @@ def grade(task, patch, factory=fresh_box):
     return {"passed": all(v["code"] == 0 for v in outcomes.values()), "tests": outcomes}
 
 
-def controls(task, factory=fresh_box):
-    base = grade(task, "", factory)
-    if any(base["tests"][k]["code"] != 1 for k in task.f2p) or any(base["tests"][k]["code"] != 0 for k in task.p2p):
+def controls(task, factory=fresh_box, *, output=None):
+    base = grade(task, "", factory, output=output / "base" if output else None)
+    outcomes = base.get("tests", {})
+    if (base["passed"] or any(outcomes.get(k, {}).get("code") != 1 for k in task.f2p)
+            or any(outcomes.get(k, {}).get("code") != 0 for k in task.p2p)):
         raise RuntimeError("Base control failed: every target must fail and every regression test must pass")
-    gold = grade(task, task.gold, factory)
-    if not gold["passed"]:
+    gold = grade(task, task.gold, factory, output=output / "gold" if output else None)
+    if not gold["passed"] or any(gold.get("tests", {}).get(k, {}).get("code") != 0
+                                  for k in (*task.f2p, *task.p2p)):
         raise RuntimeError("Reference control failed on the target or regression tests")
     return {"base": base, "gold": gold}

@@ -66,6 +66,8 @@ def exclusions(path):
         if not isinstance(names, list) or not names:
             raise ValueError(f"Missing repository list for {group}")
         repositories.update(repository(n) for n in names)
+    aliases = data.get("aliases", {})
+    repositories.update(repository(old) for old, current in aliases.items() if repository(current) in repositories)
     return repositories
 
 
@@ -78,13 +80,22 @@ class Task:
     layers: list
     gold: str
     test_patch: str
-    f2p: dict
-    p2p: dict
+    f2p: dict | list
+    p2p: dict | list
     identity: str
+    v21: dict | None = None
+    image_config: dict | None = None
+
+    @property
+    def workdir(self):
+        return self.v21["workdir"] if self.v21 else "/testbed"
 
     @classmethod
     def load(cls, path, excluded):
-        row = read(path)
+        return cls.from_dict(read(path), excluded)
+
+    @classmethod
+    def from_dict(cls, row, excluded):
         repo = repository(row["repo"])
         if repo in excluded:
             raise ValueError(f"Evaluation repository excluded from teacher collection: {repo}")
@@ -104,15 +115,20 @@ class Task:
         if not layers:
             raise ValueError("A prepared image is required")
         f2p, p2p = row["fail_to_pass"], row["pass_to_pass"]
-        if not isinstance(f2p, dict) or not f2p or not isinstance(p2p, dict) or f2p.keys() & p2p.keys():
-            raise ValueError("Provide disjoint named test commands and at least one F2P test")
-        for argv in [*f2p.values(), *p2p.values()]:
-            if not isinstance(argv, list) or not argv or not all(isinstance(s, str) and s and "\0" not in s for s in argv):
-                raise ValueError("Each trusted test command must be a nonempty argv list")
+        profile = image = None
+        if "rebench_v21" in row:
+            from rebench_v21.profile import load_config
+            profile, image = load_config(row, excluded)
+        else:
+            if not isinstance(f2p, dict) or not f2p or not isinstance(p2p, dict) or f2p.keys() & p2p.keys():
+                raise ValueError("Provide disjoint named test commands and at least one F2P test")
+            for argv in [*f2p.values(), *p2p.values()]:
+                if not isinstance(argv, list) or not argv or not all(isinstance(s, str) and s and "\0" not in s for s in argv):
+                    raise ValueError("Each trusted test command must be a nonempty argv list")
         return cls(name, repo, head, row["problem_statement"], layers, row["gold_patch"],
-                   row["test_patch"], f2p, p2p, digest(row))
+                   row["test_patch"], f2p, p2p, digest(row), profile, image)
 
     def public_prompt(self):
-        return ("The repository is in /testbed with its development environment installed. "
+        return (f"The repository is in {self.workdir} with its development environment installed. "
                 "Inspect the issue, implement the repair and verify it using the available tools. "
                 "Use finish when you are done.\n<issue_description>\n" + self.issue + "\n</issue_description>")

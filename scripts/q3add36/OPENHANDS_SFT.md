@@ -1,5 +1,7 @@
 # Qwen3-8B 轨迹微调与外部训练题池
 
+下游评测从 `scripts/q3add36/eval.sh` 进入。当前默认只评 Verified 500 题，每题四次。Multilingual 和 Pro v1 可通过 `--bench` 显式选择。权重核对、运行和汇总命令见[下游评测说明](../q3eval/README.md)。
+
 ## 接入教师导出
 
 训练入口为项目根目录下的 `scripts/q3add36/train.sh`。导入时读取同一导出快照里的 `Solved.jsonl`、`Recovered.jsonl`、`Unrepaired.jsonl`、`Resampled.jsonl`。下面三种操作分别执行，`prepare` 和 `check` 仅使用 CPU 与本机分词器。
@@ -31,6 +33,8 @@
 监督位置只覆盖真实助手轮次中的推理、回答、工具调用及该轮结束标记。系统、用户和工具观察均作为上下文。达到上限的轨迹保留原始结束方式。针对超过 131,072 token 的轨迹，本实现将输入切成带重叠前文的因果窗口，每个可监督位置只计一次，每个 epoch 仍按一条轨迹安排。这是本地对长样本的处理约定，论文只给出 128k 长度上限。[论文表 17](https://openreview.net/pdf?id=sU2zvAm0va#page=31)
 
 ## 外部训练题池准备方案
+
+本次选用 SWE-rebench V2.1。已冻结的仓库排除清单、按语种抽取 400 道外部任务的规则和原生验证入口见 [V2.1 方案](../openhands_teacher/rebench_v21/README.md)。以下为外部池的一般准备原则。
 
 **先确定任务来源。** 优先取得作者的仓库及 PR 清单、修复前提交、镜像版本、验证测试和质量筛选配置。若已有作者原始四类轨迹，核对来源和配对后可跳过教师采样。若自行重建，应记录为“同协议外部题池”；论文公布的 55,366 题、5,101 个仓库和语言比例是原实验的实际结果，无需倒推录取配额。[论文附录 I.1–I.2](https://openreview.net/pdf?id=sU2zvAm0va#page=29)
 

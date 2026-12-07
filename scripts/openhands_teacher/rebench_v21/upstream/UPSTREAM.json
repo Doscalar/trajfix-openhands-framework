@@ -1,0 +1,13 @@
+{
+  "url": "https://github.com/SWE-rebench/SWE-rebench-V2",
+  "commit": "5792b7851d20bb30b60bf5841834cacd6ce07582",
+  "sha256": {
+    "lib/harbor_tasks/task_files.py": "ccea1ec84004ec4d0c08fd5e5f63b8e81ccf3f78d26af919a4907dce31b00c5f",
+    "lib/harbor_tasks/log_parsers.py": "9085f262d399ab47c2603e1ca85365953c6c3634607e461802f5c025e4733701",
+    "lib/harbor_tasks/templates/grade.py": "2a609da368de1647de9c8323f1442c51691d7c2d9e2a7e5c6ceb63c3ad2897d8",
+    "lib/harbor_tasks/templates/test.sh": "d2ac191ea33d4c894d95f1e5c22e905ea990e033f5df2295aa35b7d5ceec03a7",
+    "lib/harbor_tasks/templates/solve.sh": "55823cd75d2c7398c6e69ef65e762352caf1c30bf11a57cc31857867b3ad940a",
+    "lib/harbor_tasks/templates/apply_patch.sh": "5088acc8212122525002de52f1c700f64eed6841d68aea8c579ed1cf2fa251ef",
+    "LICENSE": "a40ff05d694f7e0ac735502c1261d5a942da7c0d2355b0a287f15fe09cf4cbed"
+  }
+}
