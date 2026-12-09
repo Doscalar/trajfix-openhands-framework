@@ -104,6 +104,21 @@ def evaluate_output(task, logdir, code):
             "tests": per_test(report, parsed)}
 
 
+def stage_verifier(state, rendered):
+    """Prepare the files visible only to the native grading process."""
+    logs = state / "verifier"
+    logs.mkdir(mode=0o777)
+    logs.chmod(0o777)
+    for name, content in rendered.items():
+        f = state / name
+        f.parent.mkdir(exist_ok=True)
+        f.write_bytes(content.encode("utf8", errors="surrogateescape"))
+        f.chmod(0o755 if f.suffix == ".sh" else 0o644)
+    mounts = ["--ro-bind", str(state / "solution"), "/solution", "--ro-bind", str(state / "tests"), "/tests",
+              "--dir", "/logs", "--bind", str(logs), "/logs/verifier"]
+    return logs, mounts
+
+
 def grade(task, patch, output=None, *, inspect_unqualified=False):
     rendered = native_inputs(task, patch)
     metadata = {"runtime_profile": NATIVE_NETWORK_PROFILE, "task": task.id, "task_digest": task.identity, "image": task.v21["image_name"],
@@ -119,16 +134,7 @@ def grade(task, patch, output=None, *, inspect_unqualified=False):
         raise ValueError("Use an unused verification log directory: " + str(output))
     with tempfile.TemporaryDirectory(dir=parent) as td:
         state = Path(td)
-        logs = state / "verifier"
-        logs.mkdir(mode=0o777)
-        logs.chmod(0o777)
-        for name, content in rendered.items():
-            f = state / name
-            f.parent.mkdir(exist_ok=True)
-            f.write_bytes(content.encode("utf8", errors="surrogateescape"))
-            f.chmod(0o755 if f.suffix == ".sh" else 0o644)
-        mounts = ["--ro-bind", str(state / "solution"), "/solution", "--ro-bind", str(state / "tests"), "/tests",
-                  "--dir", "/logs", "--bind", str(logs), "/logs/verifier"]
+        logs, mounts = stage_verifier(state, rendered)
         cmd = sandbox_command(task, state, ["/bin/bash", "-c", RUN, "rebench-verify", task.head,
                                             "patch" if patch.strip() else "empty",
                                             "inspect-unqualified" if inspect_unqualified else "strict"], mounts)

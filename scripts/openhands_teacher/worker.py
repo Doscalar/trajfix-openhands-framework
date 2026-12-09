@@ -1,122 +1,84 @@
-"""JSON worker inside an isolated, disposable /testbed checkout."""
-import json
+"""OpenHands actor runtime: Bash, the native editor and Git snapshots."""
+from contextlib import redirect_stdout
+import hashlib
 import os
 import re
-import resource
-import signal
-import subprocess
 import sys
-import tempfile
-from contextlib import redirect_stdout
-from pathlib import Path
 
 sys.path.insert(0, "/run/trajfix/site")
-import q3_inside
-from q3_inside import Terminal
 from openhands_aci.editor.editor import OHEditor
 from openhands_aci.editor.exceptions import ToolError
 
-REPO = Path("/testbed")
+from actor_terminal import Terminal
+from runtime_common import Repository, serve
 
 
-def git(*args, data=None, env=None, check=True):
-    return subprocess.run(["git", "-C", str(REPO), *args], input=data, capture_output=True,
-                          check=check, env=env, timeout=295)
-
-
-LANG = {".py": "python", ".go": "go", ".js": "javascript", ".jsx": "javascript",
-        ".ts": "typescript", ".tsx": "tsx", ".rs": "rust", ".java": "java", ".php": "php",
-        ".rb": "ruby", ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".hpp": "cpp"}
-FUNCTION_NODES = {"function_definition", "function_declaration", "function_item", "method_declaration",
-                  "method_definition", "method", "singleton_method", "constructor_declaration",
-                  "generator_function_declaration", "arrow_function", "function_expression", "lambda"}
-
-
-def changed_functions(body, spans, language):
-    if not body or not spans:
-        return set()
-    from tree_sitter_language_pack import get_parser
-
-    tree = get_parser(language).parse(body)
-    lines = body.splitlines()
-    functions = set()
-    for start, count in spans:
-        for row in range(start - 1, start - 1 + count):
-            if row < 0 or row >= len(lines) or not lines[row].strip():
-                continue
-            col = len(lines[row]) - len(lines[row].lstrip())
-            node = tree.root_node.descendant_for_point_range((row, col), (row, col + 1))
-            while node and node.type not in FUNCTION_NODES:
-                node = node.parent
-            if node:
-                functions.add((node.start_byte, node.end_byte))
-            if len(functions) > 1:
-                return functions
-    return functions
-
-
-def scope(before, after):
-    names = git("diff", "--no-renames", "--name-only", "-z", before, after).stdout.split(b"\0")[:-1]
-    if not names:
-        return {"ok": True, "files": 0}
-    if len(names) != 1:
-        return {"ok": False, "files": len(names)}
-    name = os.fsdecode(names[0])
-    patch = git("diff", "--no-ext-diff", "--no-color", "--unified=0", before, after, "--", name).stdout
-    if b"GIT binary patch" in patch or b"Binary files " in patch:
-        return {"ok": False, "files": 1, "reason": "binary edit"}
-    language = LANG.get(Path(name).suffix.lower())
-    if language:
-        hunks = re.findall(rb"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch)
-        for offset, tree_id in [(0, before), (2, after)]:
-            content = git("show", tree_id + ":" + name, check=False).stdout
-            spans = [(int(h[offset]), int(h[offset+1] or 1)) for h in hunks]
-            if len(changed_functions(content, spans, language)) > 1:
-                return {"ok": False, "files": 1, "reason": "multiple functions"}
-    return {"ok": True, "files": 1, "language": language}
-
-
-class Checkout:
-    def __init__(self, mode, head, native=False):
-        self.mode = mode
-        self.head = head
-        actual = git("rev-parse", "HEAD").stdout.decode().strip()
-        cleanliness = ["status", "--porcelain"]
-        if native:
-            cleanliness.append("--untracked-files=no")
-        if actual != head or git(*cleanliness).stdout:
-            raise RuntimeError("Prepared image does not contain a clean checkout of the declared parent commit")
-        self.index_dir = tempfile.TemporaryDirectory(dir="/tmp")
-        self.index_env = dict(os.environ, GIT_INDEX_FILE=self.index_dir.name + "/index")
-        git("read-tree", head, env=self.index_env)
-        self.export_base = self.tree() if native else head
+class Checkout(Repository):
+    def __init__(self, head, workdir, native):
+        os.environ.update(PAGER="cat", GIT_PAGER="cat")
+        super().__init__(head, workdir, native)
         self.terminal = None
         self.editor = None
+        self.journal = None
+        if os.environ.pop("TRAJFIX_ACTOR_STABLE_BUILD",""):
+            timestamp=self.git("show","-s","--format=%ct",head).stdout.decode("ascii").strip()
+            if not timestamp.isdecimal():raise ValueError("No commit timestamp for the build profile")
+            os.environ.setdefault("SOURCE_DATE_EPOCH",timestamp)
+            os.environ["CARGO_INCREMENTAL"]="0"
+            os.environ["RUST_TEST_THREADS"]="1"
+        if os.environ.pop("TRAJFIX_ACTOR_JOURNAL","")=="2":
+            import actor_effects
+            self.effects = actor_effects
+            self.journal=actor_effects.ActorJournal(self.root,self.index_dir.name,overlay_tmp=native)
+            self.terminal_class=actor_effects.terminal_type(Terminal)
+            os.environ["PATH"]=actor_effects.BIN+os.pathsep+os.environ["PATH"]
+        else:
+            self.terminal_class=Terminal
 
-    def tree(self):
-        git("add", "-A", "--", ".", env=self.index_env)
-        return git("write-tree", env=self.index_env).stdout.decode().strip()
+    def state_receipt(self, *, finish=False):
+        state = self.journal.state(self.terminal, finish=finish)
+        staged = self.git("ls-files","--stage","-v","-z").stdout
+        undo = self.git("ls-files","--resolve-undo","-z").stdout
+        state["git_index"] = hashlib.sha256(staged + b"\x00" + undo).hexdigest()
+        return state
+
+    def ready(self):
+        hello = super().ready()
+        if self.journal is not None:
+            hello["initial_replay_state"] = self.state_receipt()
+            hello["data_recovery_operations"] = ["replace","create","remove"]
+            hello["bulk_data_recovery"] = True
+        return hello
 
     def handle(self, req):
         op = req["op"]
+        if self.journal is not None and op.startswith("restore_"):
+            return self.effects.restore_data(self, req)
         if op == "tree":
-            return {"tree": self.tree()}
-        if op == "scope" and self.mode == "actor":
-            return scope(req["before"], self.tree())
-        if op == "export" and self.mode == "actor":
-            diff = git("diff", "--binary", "--no-ext-diff", self.export_base, self.tree()).stdout
-            return {"patch": diff.decode("utf-8", "surrogateescape")}
-        if op == "tool" and self.mode == "actor":
+            out={"tree":self.tree()}
+            if req.get("boundary") and self.journal is not None:
+                out["replay_state"]=self.state_receipt()
+            return out
+        if op == "export":
+            current = req.get("tree")
+            if current is None:
+                current = self.tree()
+            elif not re.fullmatch(r"[0-9a-f]{40}", current) or self.git("cat-file","-t",current).stdout.strip()!=b"tree":
+                raise ValueError("Invalid saved Git tree")
+            diff = self.git("diff","--binary","--no-ext-diff",self.export_base,current).stdout
+            return {"patch":diff.decode("utf-8","surrogateescape"),"tree":current}
+        if op == "tool":
             args = dict(req["args"])
+            if self.journal is not None:self.journal.begin(req.get("replay_allocations"))
             if req["name"] == "execute_bash":
                 if self.terminal is None:
-                    self.terminal = Terminal()
+                    self.terminal = self.terminal_class(self.root)
                 args["timeout"] = min(300, float(args.get("timeout") or 300))
                 response = self.terminal.execute(args)
             elif req["name"] == "str_replace_editor":
                 try:
                     if self.editor is None:
-                        self.editor = OHEditor(workspace_root=str(REPO))
+                        self.editor = OHEditor(workspace_root=str(self.root))
                     with redirect_stdout(sys.stderr):
                         ans = self.editor(**args)
                     response = {"content": ans.output or ans.error or "", "rc": 1 if ans.error else 0}
@@ -125,57 +87,13 @@ class Checkout:
             else:
                 raise ValueError("Unknown actor tool")
             response["tree"] = self.tree()
+            if self.journal is not None:
+                response["replay_state"]=self.state_receipt(finish=True)
+                if req["name"] == "execute_bash":
+                    response["replay_state"]["terminal_stream"]=response.get("stream")
             return response
-        if op == "apply" and self.mode == "verify":
-            patch = req["patch"].encode("utf8", "surrogateescape")
-            before = self.tree()
-            process = git("apply", "--whitespace=nowarn", "-", data=patch, check=False)
-            if process.returncode:
-                return {"applied": False, "log": process.stderr.decode(errors="replace")[-2000:]}
-            after = self.tree()
-            changed = set(git("diff", "--no-renames", "--name-only", "-z", before, after).stdout.split(b"\0")[:-1])
-            if req["kind"] == "tests":
-                self.test_paths = changed
-                self.test_hunks = git("diff", "--binary", "--unified=0", before, after).stdout
-            elif self.test_paths & changed:
-                # Projects may keep production code and tests in the same file.
-                intact = git("apply", "--reverse", "--check", "--unidiff-zero", "-", data=self.test_hunks, check=False)
-                if intact.returncode:
-                    return {"applied": False, "log": "Solution modifies authoritative test hunks"}
-            return {"applied": True, "log": ""}
-        if op == "test" and self.mode == "verify":
-            with tempfile.TemporaryFile(dir="/tmp") as log:
-                proc = subprocess.run(req["argv"], cwd=REPO, stdin=subprocess.DEVNULL, stdout=log,
-                                      stderr=subprocess.STDOUT, timeout=295)
-                log.seek(max(0, log.tell() - 4000))
-                return {"code": proc.returncode, "log": log.read().decode(errors="replace")}
-        raise ValueError("Invalid operation for this sandbox role")
-
-
-def main():
-    global REPO
-    mode, head, workdir, profile = sys.argv[1:5]
-    REPO = Path(workdir)
-    if mode == "actor":
-        os.environ.update(PAGER="cat", GIT_PAGER="cat")
-    q3_inside.ROOT = REPO
-    available = sorted(os.sched_getaffinity(0))
-    slot = int(head[:8], 16) % len(available)
-    os.sched_setaffinity(0, {available[slot], available[(slot + 1) % len(available)]})
-    resource.setrlimit(resource.RLIMIT_AS, (8 * 2**30, 8 * 2**30))
-    signal.alarm(3600)
-    box = Checkout(mode, head, native=(profile == 'v21'))
-    print(json.dumps({"ready": True, "tree": box.tree()}), flush=True)
-    for line in sys.stdin:
-        data = json.loads(line)
-        if data["op"] == "close":
-            return
-        try:
-            response = box.handle(data)
-        except Exception as ex:
-            response = {"infrastructure_error": type(ex).__name__ + ": " + str(ex)}
-        print(json.dumps(response, ensure_ascii=True), flush=True)
+        raise ValueError("Unknown actor operation")
 
 
 if __name__ == "__main__":
-    main()
+    serve(Checkout)

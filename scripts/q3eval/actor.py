@@ -23,8 +23,6 @@ from box import Box as VerifiedBox
 from native_response import split_reply
 from protocol import public_user
 
-RT = ROOT / ".runtime/qwen3_trajfix_add36"
-
 
 class ContextLimit(Exception):
     pass
@@ -68,13 +66,12 @@ def workspace(public, image, state):
         finally:
             box.close()
         return
-    mounts = ["--dir", "/run/trajfix"]
-    for host, target in ((RT / "python", "python"), (RT / "ohvenv/lib/python3.12/site-packages", "site"),
-                         (ROOT / "scripts/q3add36/inside.py", "q3_inside.py"), (TEACHER / "worker.py", "worker.py"),
-                         (HERE / "worker_boot.py", "boot.py")):
-        mounts.extend(["--ro-bind", str(host), "/run/trajfix/" + target])
+    from replay_state import actor_resources
+    from worker_mounts import runtime_mounts
+    mounts = runtime_mounts("actor", actor_resources({})["sources"])
+    mounts += ["--ro-bind", str(HERE/"worker_boot.py"), "/run/trajfix/boot.py"]
     cmd = overlay_command(public, image, state, ["/run/trajfix/python/bin/python3.12", "-B", "-u",
-                          "/run/trajfix/boot.py", public["workdir"], public["suite"], public["base_commit"]], mounts)
+                          "/run/trajfix/boot.py", public["workdir"], public["suite"], public["base_commit"]], mounts, actor_runtime=True)
     spec = importlib.util.spec_from_file_location("eval_tool_transport", TEACHER / "box.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

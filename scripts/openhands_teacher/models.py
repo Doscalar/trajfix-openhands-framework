@@ -104,6 +104,9 @@ class Models:
         kwargs = {"tools": tools} if tools else {}
         reply = (self.auditor if audit else self.actor).chat.completions.create(
             model=model, messages=history, temperature=1.0, top_p=.95, max_tokens=32768, **kwargs)
+        self.last_receipt = {"model":reply.model or "unreported", "response_id":getattr(reply,"id",None),
+                             "request_id":getattr(reply,"_request_id",None),
+                             "usage":reply.usage.model_dump(exclude_none=True) if getattr(reply,"usage",None) else {}}
         self.seen.add((role, model, reply.model or "unreported"))
         msg = reply.choices[0].message.model_dump(exclude_none=True)
         return msg if tools else (msg.get("content") or "")
@@ -123,11 +126,22 @@ class Models:
 
     def correct(self, payload, tools):
         # Appendix B.2 separates the proposed public reasoning/action from the corrector's own deliberation.
-        raw = self.complete("correction", messages(CORRECT, {**payload, "available_tools": tools}))
+        system = CORRECT
+        if "execution_feedback" in payload:
+            system += ("\nThe previous call was rejected in the restored working tree. The execution_feedback "
+                       "contains the actual tool failure. Revise your proposed step using that evidence. "
+                       "If old text is missing and the replacement is already present, do not repeat the edit. "
+                       "Choose a distinct action justified by the public prefix; inspecting the current working "
+                       "file is appropriate when more evidence is needed. Keep private feedback out of the public explanation.")
+        raw = self.complete("correction", messages(system, {**payload, "available_tools": tools}))
+        return self.proposal_message(raw, payload["step"])
+
+    @staticmethod
+    def proposal_message(raw, expected_step):
         try:
             proposal = json.loads(re.sub(r"^\s*\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60\s*$", "", raw))
             step, why, call = proposal["step_number"], proposal["reasoning"], proposal["tool_call"]
-            if type(step) is not int or step != payload["step"] or not isinstance(why, str) or not why.strip():
+            if type(step) is not int or step != expected_step or not isinstance(why, str) or not why.strip():
                 return {}
             if not isinstance(call["name"], str) or not isinstance(call["arguments"], dict):
                 return {}

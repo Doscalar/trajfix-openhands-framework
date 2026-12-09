@@ -112,10 +112,10 @@ def box_task(public, image):
                            v21={"env": []}, image_config={"image_env": [], **image["config"], "entrypoint": []})
 
 
-def overlay_command(public, image, state, argv, mounts=()):
+def overlay_command(public, image, state, argv, mounts=(), *, actor_runtime=False):
     # Import by path to avoid the historical evaluation module with the same basename.
     import importlib.util
     spec = importlib.util.spec_from_file_location("downstream_container", TEACHER / "box.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.sandbox_command(box_task(public, image), state, argv, mounts)
+    return module.sandbox_command(box_task(public, image), state, argv, mounts, actor_runtime=actor_runtime)
