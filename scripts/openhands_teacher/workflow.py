@@ -11,6 +11,7 @@ from execution_check import check_execution, correction_feedback
 from replay_output import canonical_output, legacy_window_match
 from replay_contract import LayerHistory, Recorder, checked_contract, collection_inventory, state_difference, state_is_observed
 from replay_state import prefix_resources, require_isolated_trace, shell_allocations
+from tool_batches import replay_action
 from native import BadAction, FORMAT_ERRORS, Session, messages_before, native_message, notices_by_step
 from retention import PublicRegressionWatch, UnobservedPublicTest, verified_checkpoint
 from task import FLASH, PROPOSALS, REPAIR_RUNS, RESAMPLES, ROUNDS, digest, read, save
@@ -27,7 +28,8 @@ def cached(path, build):
 
 def diagnose(task, trace, previous, models):
     boundary = previous["error_step"] if previous else 0
-    steps = [{"step": i, "action": s["action"], "observation": s["observation"]}
+    steps = [{"step": i, "action": s["action"], "observation": s["observation"],
+              **({"batch_start":s["batch_start"]} if "batch_start" in s else {})}
              for i, s in enumerate(trace["steps"], 1)]
     for number, notices in notices_by_step(trace).items():
         steps[number - 1]["subsequent_public_messages"] = [
@@ -182,13 +184,13 @@ def replay(session, trace, count, *, allow_recorded_files=True, replay_policy="c
             if problem:
                 return {"reason":problem,"step":i}
             before = session.box.writable_layer.previous
-            new = session.step(old["action"], replay_allocations=evidence["state"]["allocations"])
+            new = replay_action(session,steps,i,replay_allocations=evidence["state"]["allocations"])
         elif i in bindings:
             args, path = bindings[i]
-            new = session.step(old["action"], replay_shell_args=args)
+            new = replay_action(session,steps,i,replay_shell_args=args)
             session.replay_notes.append({"step": i, "kind":"restored_temp_path", "path":path})
         else:
-            new = session.step(old["action"])
+            new = replay_action(session,steps,i)
         if old["action"] != new["action"] or old["tree"] != new["tree"]:
             return {"reason":"prefix_replay_mismatch","step":i,"expected":digest(old),"observed":digest(new)}
         kind = None
@@ -223,7 +225,7 @@ def replay(session, trace, count, *, allow_recorded_files=True, replay_policy="c
         if kind:
             session.replay_notes.append({"step":i,"kind":kind,"actual":digest(second),"historical":digest(first)})
             session.state.history[-1].content = old["tool_output"]
-            if session.visible()[-1] != first:
+            if session.last_observation() != first:
                 return {"reason":"historical_observation_not_restored","step":i}
             session.steps[-1] = copy.deepcopy(old)
             if session.recorder is not None:

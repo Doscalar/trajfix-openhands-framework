@@ -80,8 +80,11 @@ def task_key(task):
 
 
 def row_identity(row):
-    return {"action":digest(row["action"]),"observation":digest(row["observation"]),
+    public={"action":digest(row["action"]),"observation":digest(row["observation"]),
             "tool_output":digest(row.get("tool_output")),"tree":row["tree"]}
+    if "batch_start" in row:
+        public["batch_start"]=row["batch_start"]
+    return public
 
 
 def state_is_observed(state):

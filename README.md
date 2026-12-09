@@ -16,4 +16,6 @@
 
 仓库提供实验源码、400 个冻结题号、固定镜像引用和校验信息。新服务器可从 Hugging Face 重建题包，从 Docker Hub 下载镜像，步骤见上表的 TXT。模型权重、真实轨迹、实验结果及缓存保存在运行机器。上游 OpenHands、HarnessFix 和 SWE-bench 依赖由各自项目提供。
 
+`rebench400-v1` 分支包含 TRAJFIX_Pro 的工具调用处理。首跑、自主续跑和重采样按 OpenHands 的顺序执行同一条回复中的多个调用，并用调用 ID 配对工具结果。每个实际工具动作计一步。纠正步只接受一个工具调用。
+
 requirements/openhands-py312.lock 保存教师运行环境的版本约束，requirements/qwen-sft-core.lock 记录学生训练环境的核心库版本。根目录的 requirements.lock.txt 对应早期基线。ARCHIVE.sha256 可用于核对源码快照的文件内容。

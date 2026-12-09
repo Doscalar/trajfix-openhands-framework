@@ -14,6 +14,8 @@ def native_correction(raw, expected_step):
     """Decode the appendix's string tool_call or the equivalent OpenAI function object."""
     try:
         outer=json.loads(re.sub(r"^\s*\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60\s*$","",raw))
+        if outer.get("tool_calls"):
+            return {}
         call=outer["tool_call"]
         if isinstance(call,str):
             encoded=call.strip()
@@ -64,7 +66,7 @@ class PaperModels(Models):
     def complete(self, role, history, tools=None):
         if self.journal is None:
             return super().complete(role,history,tools)
-        prior = sum(m["role"]=="assistant" and bool(m.get("tool_calls")) for m in history)
+        prior = sum(len(m.get("tool_calls") or []) for m in history if m["role"]=="assistant")
         if role=="rollout":
             if [m for m in history if m["role"]=="user"][1:]:
                 raise ValueError("Paper rollout received an additional user message")

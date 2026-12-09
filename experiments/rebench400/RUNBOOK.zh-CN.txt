@@ -5,7 +5,7 @@ TrajFix 实验交接说明｜SWE-rebench V2.1 冻结的 400 道题
 一、用哪份代码和题单
 
 代码仓库：https://github.com/Doscalar/trajfix-openhands-framework
-复现版本：rebench400-v1（Git 标签）
+本次发布将 rebench400-v1 分支和同名标签指向同一版 TRAJFIX_Pro。在实验记录中保存实际使用的 Git 提交号。
 仓库内的冻结题单：experiments/rebench400/manifest.jsonl
 下载后完整的本地题包：data/swe_rebench_v21/draw400_v1/frozen/
 
@@ -14,6 +14,8 @@ TrajFix 实验交接说明｜SWE-rebench V2.1 冻结的 400 道题
 OpenHands 采集选 paper 模式。作答、诊断、纠正、审查、续跑和重采样统一用本批约定的 DeepSeek-V4.1-Flash-1017，服务别名为 deepseek-flash。记录请求名和服务实际返回的模型名，保留协议里的采样参数与每条轨迹 300 步的上限。四类轨迹验收完成后，可按附录第 5 步训练 Qwen3-8B。
 
 二、每道题怎么跑
+
+首跑、自主续跑和从头重采样按 OpenHands 队列依次执行同一条回复中的多个工具调用，工具结果按调用 ID 配对。每个实际执行的工具动作计一步。纠正步只接受一个工具调用。
 
 1. 首跑一次。模型从干净的题目环境和公开题面开始作答，最终补丁交给隔离的 SWE-rebench V2.1 官方评分程序。通过就记为直接成功，该题结束。首跑形成了可评分的失败轨迹，就在这条轨迹对应的题上同时做下面两组实验。
 
@@ -54,9 +56,11 @@ OpenHands 采集选 paper 模式。作答、诊断、纠正、审查、续跑和
 使用联网的 Linux x86_64 服务器和支持硬链接、用户命名空间及 rootless overlayfs 的本地磁盘目录，例如 Ubuntu 22.04 或 24.04。下载和验题使用 CPU。Qwen 微调使用两张可运行 CUDA 12.1 版 PyTorch 的 NVIDIA GPU。以下命令从同一个 Bash 终端运行。系统依赖安装一行只需在缺少这些工具时执行。
 
 sudo apt-get install -y git curl ca-certificates tar util-linux bubblewrap umoci zstd build-essential
-git clone --branch rebench400-v1 --depth 1 https://github.com/Doscalar/trajfix-openhands-framework.git
+git clone --no-tags --single-branch --branch rebench400-v1 --depth 1 https://github.com/Doscalar/trajfix-openhands-framework.git
 cd trajfix-openhands-framework
 set -eo pipefail
+test "$(git symbolic-ref --short HEAD)" = rebench400-v1
+git rev-parse HEAD
 bash experiments/rebench400/setup.sh teacher
 PY="$PWD/.runtime/qwen3_trajfix_add36/ohvenv/bin/python"
 FETCH=experiments/rebench400/fetch.py
@@ -91,7 +95,7 @@ bash scripts/openhands_teacher.sh v21-verify --task "$POOL/tasks/$CASE/task.json
 
 4. 付费采集 400 题，导出四类 JSONL
 
-export RUN_ID=rebench_v21_full400_1017_paper_v1
+export RUN_ID=rebench_v21_full400_1017_pro_v1
 export TRAJFIX_TEACHER_BASE_URL=https://api.deepseek.com/v1
 export TRAJFIX_TEACHER_MODEL=deepseek-flash TRAJFIX_AUDITOR_MODEL=deepseek-flash
 read -rsp 'DeepSeek API key: ' TRAJFIX_TEACHER_API_KEY
@@ -110,7 +114,7 @@ cat "$EXPORT_DIR/summary.json"
 
 5. 从四类轨迹启动 Qwen3-8B LoRA 微调
 
-在有两张可用 NVIDIA GPU 的服务器上执行。若使用另一台训练机，将同一 Git 标签的代码及整个导出快照放在训练机项目的 results/openhands_teacher/ 下，先把 EXPORT_DIR 设为该快照的本地路径。setup.sh student 会建独立环境并下载 Qwen/Qwen3-8B 固定版本，模型权重存入 .runtime/qwen3_8b_lora/model/。
+在有两张可用 NVIDIA GPU 的服务器上执行。若使用另一台训练机，检出采集时记录的 Git 提交，将整个导出快照放在训练机项目的 results/openhands_teacher/ 下，先把 EXPORT_DIR 设为该快照的本地路径。setup.sh student 会建独立环境并下载 Qwen/Qwen3-8B 固定版本，模型权重存入 .runtime/qwen3_8b_lora/model/。
 
 bash experiments/rebench400/setup.sh student
 MANIFEST=$(bash scripts/q3add36/train.sh prepare "$EXPORT_DIR" | tail -n 1)

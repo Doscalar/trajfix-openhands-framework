@@ -8,6 +8,7 @@ from pathlib import Path
 
 from box import fresh_box
 from function_scope import RULE
+from tool_batches import checkpoint_tail, replay_action
 from native import BadAction, Session, messages_before, native_message
 from replay_state import prefix_resources, require_isolated_trace, shell_allocations
 from task import PROPOSALS, digest, read, save
@@ -39,7 +40,7 @@ def actor(task, source=None, count=0, factory=fresh_box):
     return fresh_box(task,"actor",replay_plan=plan)
 
 
-def replay_prefix(session, source, count, *, admitted_splice=None):
+def replay_prefix(session, source, count, *, admitted_splice=None, resume_tail=None):
     require_isolated_trace(source)
     if source.get("public_notices") or session.header!=source["header"] or session.tools!=source["tools"]:
         raise ValueError("Input contains extra dialogue or a different OpenHands header")
@@ -53,11 +54,11 @@ def replay_prefix(session, source, count, *, admitted_splice=None):
         if old["observation"] is None:
             if i!=count:raise ValueError("A recorded tool call follows finish")
         if contract and session.recorder:
-            live=session.step(old["action"],replay_allocations=contract["records"][i-1]["state"]["allocations"])
+            live=replay_action(session,steps,i,resume_tail=resume_tail,replay_allocations=contract["records"][i-1]["state"]["allocations"])
         elif i in bindings:
-            live=session.step(old["action"],replay_shell_args=bindings[i][0])
+            live=replay_action(session,steps,i,resume_tail=resume_tail,replay_shell_args=bindings[i][0])
         else:
-            live=session.step(old["action"])
+            live=replay_action(session,steps,i,resume_tail=resume_tail)
         if admitted_splice and i==admitted_splice["step"]:
             if (last_tree,live["tree"])!=(admitted_splice["before_tree"],admitted_splice["after_tree"]):
                 return {"step":i,"reason":"admitted_correction_tree_changed"}
@@ -72,7 +73,7 @@ def replay_prefix(session, source, count, *, admitted_splice=None):
             session.replay_notes.append({"step":i,"kind":"paper_prefix_observation",
                                          "recorded":digest(old["observation"]),"live":digest(live["observation"])})
             session.state.history[-1].content=old["tool_output"]
-            if session.visible()[-1]!=old["observation"]:
+            if session.last_observation()!=old["observation"]:
                 return {"step":i,"reason":"original_tool_message_unavailable"}
         session.steps[-1]=copy.deepcopy(old)
         if session.recorder:session.recorder.adopt(old)
@@ -122,8 +123,10 @@ class RolloutSession(Session):
     def step(self,*args,**kwargs):
         row=super().step(*args,**kwargs)
         if self.output_dir:
-            save(self.output_dir/"actions"/f"{len(self.steps):04}.json",
-                 {"row":row,"tool_status":self.last_tool_status})
+            receipt={"row":row,"tool_status":self.last_tool_status}
+            if row.get("batch_start")==len(self.steps) and len(self.llm.last["tool_calls"])>1:
+                receipt["sampled_batch"]=self.llm.last
+            save(self.output_dir/"actions"/f"{len(self.steps):04}.json",receipt)
             save(self.output_dir/"progress.json",{"phase":"rollout","step":len(self.steps)})
         return row
 
@@ -227,7 +230,8 @@ def continue_accepted(task,models,source,selected,folder,factory,live):
         material["replay_resources"]=read(folder/"runtime.json")
         box=live["stack"].enter_context(actor(task,material,len(steps),factory))
         session=RolloutSession(task,models,box)
-        mismatch=replay_prefix(session,material,len(steps),admitted_splice=proof)
+        mismatch=replay_prefix(session,material,len(steps),admitted_splice=proof,
+                               resume_tail=checkpoint_tail(folder,steps))
         if mismatch:raise PrefixMismatch(mismatch)
     elif prior:
         raise ValueError("New selection unexpectedly has an existing public continuation")

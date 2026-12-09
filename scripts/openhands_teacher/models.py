@@ -140,6 +140,8 @@ class Models:
     def proposal_message(raw, expected_step):
         try:
             proposal = json.loads(re.sub(r"^\s*\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60\s*$", "", raw))
+            if proposal.get("tool_calls"):
+                return {}
             step, why, call = proposal["step_number"], proposal["reasoning"], proposal["tool_call"]
             if type(step) is not int or step != expected_step or not isinstance(why, str) or not why.strip():
                 return {}
@@ -155,10 +157,11 @@ class Models:
         history = []
         n_prior = 0
         for message in payload["prefix"]:
-            # The public task header is context. Each assistant action opens a numbered step.
             if message["role"] == "assistant":
-                n_prior += 1
-                history.append(f"Step {n_prior}:")
+                first = n_prior + 1
+                n_prior += max(1,len(message.get("tool_calls") or []))
+                history.append(f"Step {first}:" if n_prior==first else
+                               f"Steps {first}-{n_prior} (one reply, calls in order):")
             history.append(json.dumps(message, ensure_ascii=True))
         prompt = AUDIT_USER.format(n_prior=n_prior, step_number=n_prior + 1,
                                    prior_steps_text="\n".join(history),

@@ -2,6 +2,7 @@
 import re
 from native import FORMAT_ERRORS, Session
 from task import ACTION_SECONDS, MAX_STEPS, read
+from tool_batches import replay_action
 
 
 class ArchivedTools:
@@ -44,12 +45,17 @@ def verify_requests(task,trace,n,work,model,limit=None,*,prefix_status=None):
     s=Session(task,model,box,paper_tools=True)
     if s.header!=trace["header"] or s.tools!=trace["tools"]:
         raise ValueError("Different OpenHands prompt or tools")
+    prefix=trace["steps"][:max(0,n-1)]
     for i,row in enumerate(trace["steps"],1):
         if limit and i>limit:break
         status=read(work/"actions"/f"{i:04}.json")["tool_status"] if i>=n else (prefix_status[i] if prefix_status is not None else archived_status(row))
         box.prepare(row,status)
-        if i<=n:
+        if i<n:
+            live=replay_action(s,prefix,i)
+        elif i==n:
             live=s.step(row["action"])
+        elif s.agent.pending_actions:
+            live=s.step()
         else:
             receipts=sorted(model.folder.glob(f"rollout_{i-1:03}_*.json"))
             if not receipts:raise ValueError(f"Missing sampled action {i}")

@@ -29,6 +29,7 @@ def protocol():
             "policy_and_diagnosis_and_correction": os.environ.get("TRAJFIX_TEACHER_MODEL", FLASH),
             "independent_auditor": os.environ.get("TRAJFIX_AUDITOR_MODEL", PRO),
             "native_tools": ["execute_bash", "str_replace_editor", "finish"],
+            "rollout_tool_policy":"upstream-fifo", "correction_tool_calls":1,
             "initial_rollouts": 1, "independent_repair_runs": REPAIR_RUNS, "diagnosis_rounds_per_run": ROUNDS,
             "continuations_per_round": 1, "independent_resamples_per_initial_failure": RESAMPLES,
             "max_corrected_step_proposals": PROPOSALS, "total_steps_including_prefix": MAX_STEPS,

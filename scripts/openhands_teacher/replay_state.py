@@ -6,6 +6,7 @@ import re
 import secrets
 import shlex
 import shutil
+import stat
 import string
 import tempfile
 from pathlib import Path
@@ -64,6 +65,11 @@ def source_path(name, fingerprint):
     target = ISOLATED_CACHE / fingerprint / name
     if target.resolve() != target or not target.is_file() or sha(target) != fingerprint:
         raise ValueError("Missing or changed archived actor program: " + name)
+    if name == "actor_effects.py":
+        # This file is also mounted as the mktemp executable. Repair old archives on lookup.
+        mode = stat.S_IMODE(target.stat().st_mode)
+        if not mode & stat.S_IXUSR:
+            target.chmod(mode | stat.S_IXUSR)
     return target
 
 

@@ -30,7 +30,7 @@ class Replies(PaperModels):
     def complete(self,role,history,tools=None):
         if role=="rollout":
             assert sum(m["role"]=="user" for m in history)==1 and sum(m["role"]=="system" for m in history)==1
-        n=sum(m["role"]=="assistant" and bool(m.get("tool_calls")) for m in history)
+        n=sum(len(m.get("tool_calls") or []) for m in history if m["role"]=="assistant")
         self.count[role,n]+=1
         leaf=f"{role}_{n:03}_{self.count[role,n]:02}.json"
         raw=read(self.folder/leaf)

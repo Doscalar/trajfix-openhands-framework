@@ -13,6 +13,7 @@ from paper_models import PaperModels
 import paper_repair as paper
 from replay_state import ISOLATION_PROFILE,require_isolated_trace
 from task import ROUNDS,read,save
+from tool_batches import checkpoint_tail
 from box import fresh_box
 
 # The screening driver selects a separate output directory for each sampled task.
@@ -68,7 +69,8 @@ def sample_original(task):
             if box.replay_resources["isolation_profile"]!=ISOLATION_PROFILE:raise ValueError("Wrong actor")
             if saved:
                 if box.initial_tree!=saved["tree"]:raise ValueError("Changed starting tree")
-                mismatch=paper.replay_prefix(sess,prefix,len(files))
+                mismatch=paper.replay_prefix(sess,prefix,len(files),
+                                             resume_tail=checkpoint_tail(folder,prefix["steps"]))
                 if mismatch:raise ValueError("Could not resume this same initial rollout: "+repr(mismatch))
             else:
                 clean=sess.snapshot("initial")

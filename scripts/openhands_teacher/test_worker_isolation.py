@@ -3,8 +3,9 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+import replay_state
 from box import fresh_box, WorkerError
 from paper_repair import original_failure, round_once
 from replay_state import ISOLATION_PROFILE, actor_resources, prefix_resources
@@ -69,8 +70,6 @@ class WorkerIsolationTests(unittest.TestCase):
         factory.assert_not_called()
 
     def test_previously_registered_public_version_replays_only_from_the_isolated_archive(self):
-        from unittest.mock import patch
-        import replay_state
         with tempfile.TemporaryDirectory(dir=self.folder) as td:
             tmp=Path(td);mix=tmp/"old-cache";approved=mix/ISOLATION_PROFILE
             installed=tmp/"actor.py";installed.write_text("public actor v1")
@@ -89,6 +88,19 @@ class WorkerIsolationTests(unittest.TestCase):
                     actor_resources({**first,"sources":{**first["sources"],"actor_worker.py":stamp}})
                 with self.assertRaises(ValueError):
                     replay_state.archive_source("actor_worker.py",archived)
+
+    def test_cached_mktemp_adapter_recovers_its_executable_bit(self):
+        name = "actor_effects.py"
+        with tempfile.TemporaryDirectory(dir=self.folder) as tmp, patch.object(replay_state, "ISOLATED_CACHE", Path(tmp)):
+            stamp = replay_state.archive_source(name, replay_state.SOURCES[name])
+            archived = Path(tmp) / stamp / name
+            archived.chmod(0o600)
+            self.assertEqual(replay_state.source_path(name, stamp).stat().st_mode & 0o777, 0o700)
+            archived.write_bytes(b"changed source")
+            archived.chmod(0o600)
+            with self.assertRaises(ValueError):
+                replay_state.source_path(name, stamp)
+            self.assertFalse(archived.stat().st_mode & 0o100)
 
     def test_relabeling_an_old_or_foreign_worker_cannot_authorize_a_mount(self):
         good=actor_resources({})

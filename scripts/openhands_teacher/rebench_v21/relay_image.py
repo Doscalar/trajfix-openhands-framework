@@ -16,7 +16,9 @@ import uuid
 import paramiko
 import requests
 
-PROJECT = "/data0/luyz/TRAJFIX"
+PROJECT = os.environ.get("TRAJFIX_REMOTE_PROJECT", "/data0/luyz/TRAJFIX").rstrip("/")
+if not PROJECT.startswith("/") or PROJECT.startswith("//") or PROJECT != posixpath.normpath(PROJECT):
+    raise ValueError("TRAJFIX_REMOTE_PROJECT must be an absolute remote checkout path")
 CACHE = PROJECT + "/.runtime/swe_rebench_v21"
 ACCEPT = ", ".join(["application/vnd.oci.image.index.v1+json", "application/vnd.oci.image.manifest.v1+json",
                     "application/vnd.docker.distribution.manifest.list.v2+json",
