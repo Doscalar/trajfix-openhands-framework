@@ -70,12 +70,10 @@ def load_config(row, excluded):
     return p, info
 
 
-def prepare(source, identity_file, layout, output):
-    from task import Task, digest
-
-    row = read(within(ROOT, source))
+def task_definition(row, who):
+    """Construct the frozen V2.1 task fields without requiring a locally unpacked image."""
+    from task import digest
     name, repo = identifier(row["instance_id"]), repository(row["repo"])
-    who = read(within(ROOT, identity_file)) if identity_file else github_identity(repo)
     who = check_repo(repo, who)
     profile = {"dataset": DATASET, "revision": REVISION, "upstream": UPSTREAM, "row_sha256": digest(row),
                "workdir": row["workdir"], "image_name": row["image_name"], "language": row["language"],
@@ -86,6 +84,15 @@ def prepare(source, identity_file, layout, output):
             "gold_patch": row["patch"], "test_patch": row["test_patch"], "image_digest": image_ref(row["image_name"])[1],
             "fail_to_pass": row["FAIL_TO_PASS"], "pass_to_pass": row["PASS_TO_PASS"], "rebench_v21": profile}
     validate(task)
+    return task
+
+
+def prepare(source, identity_file, layout, output):
+    from task import Task
+    row = read(within(ROOT, source))
+    who = read(within(ROOT, identity_file)) if identity_file else github_identity(repository(row["repo"]))
+    task = task_definition(row, who)
+    name = task["id"]
     image = materialize(row["image_name"], layout)
     task["lowerdirs"] = [image["rootfs"]]
     dest = within(ROOT, output) if output else within(ROOT, "data/swe_rebench_v21/prepared/" + name + ".json")
@@ -97,4 +104,5 @@ def prepare(source, identity_file, layout, output):
             raise ValueError("Output already describes a different task or revision")
         Task.from_dict(task, set())
         save(dest, task)
-    return {"task": str(dest), "issue": name, "image_digest": task["image_digest"], "parser": profile["log_parser"]}
+    return {"task": str(dest), "issue": name, "image_digest": task["image_digest"],
+            "parser": task["rebench_v21"]["log_parser"]}

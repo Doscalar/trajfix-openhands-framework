@@ -9,10 +9,11 @@
 | Qwen3-8B 微调 | [轨迹接入与外部题池说明](scripts/q3add36/OPENHANDS_SFT.md)，入口脚本 scripts/q3add36/train.sh |
 | 下游评测 | [Verified 默认评测与其他基准接入](scripts/q3eval/README.md)，默认对 Verified 500 道题各采样四次，入口脚本 scripts/q3add36/eval.sh |
 | 外部训练题池 | [SWE-rebench V2.1 原生验证](scripts/openhands_teacher/rebench_v21/README.md)与[400 道题的抽样和冻结](scripts/swe_draw400/README.md) |
+| 在自己的服务器复现 400 题 | [冻结题单](experiments/rebench400/manifest.jsonl) · [下载题包、镜像、采集轨迹和运行 Qwen LoRA 的 TXT](experiments/rebench400/RUNBOOK.zh-CN.txt) |
 | 离线检查 | scripts/openhands_teacher/test_offline.py 与 scripts/q3add36/test_teacher_jsonl.py |
 
 教师端默认按 TrajFix 论文流程诊断首错、审查候选动作、重放前缀并自主续跑。每个纠正步按实际 Git 差异核对一文件一函数约束。作答沙箱使用 `actor-tools-only-v1`，评分实现和官方测试材料在独立验证环境运行。`repair-existing` 可从新隔离环境中已评分的原始失败轨迹启动两次独立修复。学生端按轨迹读取 Solved、Recovered、Unrepaired、Resampled 四类 JSONL，保留同一题的多条修复及对应的失败配对。
 
-这是源码存档。模型权重、LoRA 适配器、分词器、数据集、真实轨迹、实验结果、容器镜像、缓存和认证信息均由运行环境单独提供。脚本保留原部署的目录约定。从新机器运行前，请按各模块说明准备项目路径、依赖、预训练模型和对应任务环境。上游 OpenHands、HarnessFix 和 SWE-bench 依赖由各自项目提供。
+仓库提供实验源码、400 个冻结题号、固定镜像引用和校验信息。新服务器可从 Hugging Face 重建题包，从 Docker Hub 下载镜像，步骤见上表的 TXT。模型权重、真实轨迹、实验结果及缓存保存在运行机器。上游 OpenHands、HarnessFix 和 SWE-bench 依赖由各自项目提供。
 
 requirements/openhands-py312.lock 保存教师运行环境的版本约束，requirements/qwen-sft-core.lock 记录学生训练环境的核心库版本。根目录的 requirements.lock.txt 对应早期基线。ARCHIVE.sha256 可用于核对源码快照的文件内容。

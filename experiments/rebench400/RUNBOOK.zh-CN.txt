@@ -1,0 +1,128 @@
+TrajFix 实验交接说明｜SWE-rebench V2.1 冻结的 400 道题
+
+师兄好，麻烦用我的 GitHub 代码，把已经冻结的 400 道外部训练题全部跑完。我想比较的是，同一道题首跑失败后，TrajFix 利用失败轨迹能修好多少题，给同一个模型四次从头作答的机会又能做对多少题。最后请把逐题数据、四类轨迹、汇总表和图一起给我。
+
+一、用哪份代码和题单
+
+代码仓库：https://github.com/Doscalar/trajfix-openhands-framework
+复现版本：rebench400-v1（Git 标签）
+仓库内的冻结题单：experiments/rebench400/manifest.jsonl
+下载后完整的本地题包：data/swe_rebench_v21/draw400_v1/frozen/
+
+这 400 题来自 SWE-rebench V2.1，已经逐题用空补丁和参考补丁验收，也排除了 SWE-bench Verified、SWE-bench Multilingual、SWE-bench Pro v1 公开测试集的仓库及已核实的旧名。沿用这份题单、修复前提交和镜像摘要。在自己的 Linux 服务器上按附录操作即可。GitHub 提供清单和校验信息。题面、参考补丁和测试补丁从固定的 Hugging Face 数据版本取回，镜像按 SHA-256 从 Docker Hub 拉取。下载器核对 400 个唯一题号，并逐题验证原始数据、仓库身份及任务 JSON。实际分布为 Python 166、Go 103、JavaScript 39、Rust 35、Java 24、PHP 16、TypeScript 16、C 1。
+
+OpenHands 采集选 paper 模式。作答、诊断、纠正、审查、续跑和重采样统一用本批约定的 DeepSeek-V4.1-Flash-1017，服务别名为 deepseek-flash。记录请求名和服务实际返回的模型名，保留协议里的采样参数与每条轨迹 300 步的上限。四类轨迹验收完成后，可按附录第 5 步训练 Qwen3-8B。
+
+二、每道题怎么跑
+
+1. 首跑一次。模型从干净的题目环境和公开题面开始作答，最终补丁交给隔离的 SWE-rebench V2.1 官方评分程序。通过就记为直接成功，该题结束。首跑形成了可评分的失败轨迹，就在这条轨迹对应的题上同时做下面两组实验。
+
+2. TrajFix 独立修复两次。两条分支都从同一条原始失败轨迹重新诊断，各自定位首错、生成并审查一个纠正动作，再重放前缀、执行该动作、让模型自主续跑。每个纠正动作最多改一个文件里的一个函数，越界候选由纠正端重新生成。每条分支最多两轮诊断，每轮一次续跑。第一轮形成新的可诊断失败轨迹时，第二轮诊断这条新轨迹。一个分支修好即可结束该分支，另一条独立分支照跑。作答模型只接收公开历史和工具观察。
+
+3. 额外做四次独立重采样。对每一道符合上面条件的首跑失败题，分别执行 resample1、resample2、resample3、resample4。每次都从原始题面和干净代码重新开始，沿用相同模型、参数和步数上限。每次作答只看到原始题面和本次工具观察。即使 TrajFix 已修好，或第一次重采样已通过，其余重采样也要跑满。首跑不占这四次的名额。
+
+例如，同一道题首跑失败，两条修复都成功，四次重采样仅第 2、4 次成功。这道题在“修好多少题”和“重采样做对多少题”两栏各计 1 题。导出时保留 2 条修复成功轨迹、2 条与之配对的原始失败轨迹、2 条重采样成功轨迹。另两次重采样失败也要保留在实验明细中。
+
+三、怎么运行
+
+按附录执行 fetch.py collect --run。它逐题准备固定镜像，调用 scripts/openhands_teacher.sh collect --method paper，共用一个新批次名。两条独立修复和四次独立重采样已经包含在这个入口中。仓库里的 experiments/first_failure 是提前结束的单例演示。
+
+首跑格式耗尽且未提交的题，按代码实际状态记为“未提交”，保留题号和轨迹。API 中断、镜像缺失、评分器异常等记录具体原因，修复环境后用相同批次、相同题号续跑。模型补丁未通过测试、补丁无法应用、没有合格纠正动作要能分别查到。没有官方成绩的轮次在表里填“未评分”，不要填成 0 项通过。
+
+四、交付哪些数据
+
+1. cases.csv，每题一行，共 400 行。保留 instance_id、仓库、语言、首跑结果、两条修复分支各轮结果、四次重采样各自结果、两种方法是否至少成功一次，以及原始记录所在目录。
+2. attempts.csv，每次实际尝试一行。记录题号、首跑/修复/重采样、分支与轮次、结束原因、步数、评分结果、补丁摘要与轨迹路径。对修复多记定位到的步骤、纠正动作实际涉及的文件和函数。对已评分的补丁保存待修测试（FAIL_TO_PASS）与原有回归测试（PASS_TO_PASS）各自通过数和总数、官方原生 reward（有则记录）。保留成功与失败的轨迹、补丁、评分明细和可用日志。调用量、token 数、耗时有记录的也一并导出。
+3. 从同一批次 export 导出四类 JSONL，附各自条数。Solved 收录首跑直接成功轨迹。Recovered 每次独立修复成功保留一条。Unrepaired 对每条 Recovered 配一份该题最初的失败轨迹。Resampled 收录四次从头重采样中所有成功的轨迹。同题修好两次就配两次。按 instance_id 和 paired_recovery 核对配对关系，Recovered 与 Unrepaired 条数应相等。
+4. 核对尝试数。设 F 为进入修复和重采样的首跑失败题数，应能对上 2×F 条独立修复分支，以及 4×F 个有编号的重采样结果。修复的第二轮只在满足条件时运行。计算重采样通过率时，从逐次明细取完整分母。
+
+五、最后给我哪些表和图
+
+表 1｜总体结果。列出 400 题中首跑直接成功数 S、进入比较的失败题数 F、未提交或仍无有效判定的题数，三项应合计 400。在相同的 F 道题上，分别给出“至少一条修复分支成功”的题数 R 和“四次重采样至少一次成功”的题数 Q。并排列出 R/F、Q/F 以及对全部题的覆盖率 (S+R)/400、(S+Q)/400。每个百分比旁写分子和分母。
+表 2｜逐题对照。把 F 道题分成“仅修复成功、两者都成功、仅重采样成功、两者都未成功”四格，给出每格题数和题号，方便回看哪些题真正受益于修复。如果还有未完成尝试，单列待定数，补齐后再给最终对照。
+表 3｜按语言汇总。逐语言给出总题数、S、F、R、Q、R/F 和 Q/F，附四类 JSONL 各自的轨迹条数。分母为零时写 N/A。
+图 1｜用堆叠条形图画出 F 道失败题的四种对照结果，标注题数。
+图 2｜横轴为从头重采样的前 1、2、3、4 次，纵轴为截至该次至少成功一次的题数占 F 的比例。图上加一条 R/F 水平参考线，并注明它代表两条修复分支的最终结果。
+图 3｜按语言并排画 R/F 和 Q/F，在语言名旁标出该组 F 的大小。
+
+请交付原始结果目录、CSV、四个 JSONL、汇总表、PNG 图和生成表图的脚本。表图均从同一份逐题与逐次记录生成，方便核查和复现。
+
+附｜在自己的服务器上从下载到训练（Bash）
+
+1. 获取固定版本并准备教师环境
+
+使用联网的 Linux x86_64 服务器和支持硬链接、用户命名空间及 rootless overlayfs 的本地磁盘目录，例如 Ubuntu 22.04 或 24.04。下载和验题使用 CPU。Qwen 微调使用两张可运行 CUDA 12.1 版 PyTorch 的 NVIDIA GPU。以下命令从同一个 Bash 终端运行。系统依赖安装一行只需在缺少这些工具时执行。
+
+sudo apt-get install -y git curl ca-certificates tar util-linux bubblewrap umoci zstd build-essential
+git clone --branch rebench400-v1 --depth 1 https://github.com/Doscalar/trajfix-openhands-framework.git
+cd trajfix-openhands-framework
+set -eo pipefail
+bash experiments/rebench400/setup.sh teacher
+PY="$PWD/.runtime/qwen3_trajfix_add36/ohvenv/bin/python"
+FETCH=experiments/rebench400/fetch.py
+"$PY" "$FETCH" info
+
+2. 下载题包及对应镜像
+
+"$PY" "$FETCH" tasks
+
+这条命令从 ibragim-bad/SWE-rebench-V2.1 的 26c0145ded93168b0d5d095420155901ad2d5a2f 版本下载六个 Parquet 分片，在本机筛选冻结的 400 道题。看到 “Verified 400 tasks” 表示每题三份文件的哈希都已对上。官方数据页见 https://huggingface.co/datasets/ibragim-bad/SWE-rebench-V2.1 。
+
+全部镜像可用下一条命令预下载。共享镜像层按 SHA-256 去重，存放在本项目 .runtime/swe_rebench_v21/ 下。也可直接进入第 3、4 步，采集器会按题下载尚缺的镜像并展开。下载题包和镜像均不消耗模型 API 额度。
+
+"$PY" "$FETCH" images
+
+Docker Hub 有拉取配额。有账户时可在上一步之前设置以下两个环境变量。遇到 HTTP 429 等待服务恢复，再执行同一条命令，已完整校验的层可复用。
+
+read -rp 'Docker Hub username: ' DOCKERHUB_USER
+read -rsp 'Docker Hub access token: ' DOCKERHUB_TOKEN
+echo
+export DOCKERHUB_USER DOCKERHUB_TOKEN
+
+3. 用一题验证新机器，不调用模型
+
+export TRAJFIX_OCI_ROOTFS_ONLY=1
+CASE=bitcoin-core__secp256k1-513
+POOL=data/swe_rebench_v21/draw400_v1/frozen
+"$PY" "$FETCH" images --id "$CASE" --unpack
+bash scripts/openhands_teacher.sh v21-verify --task "$POOL/tasks/$CASE/task.json" --controls --output "results/rebench400_preflight/$CASE"
+
+预期空补丁 base.passed 为 false、参考补丁 gold.passed 为 true。这里验证的是下载、解包和官方评分链路。预检产物独立存放，不占首跑或四次重采样的名额。
+
+4. 付费采集 400 题，导出四类 JSONL
+
+export RUN_ID=rebench_v21_full400_1017_paper_v1
+export TRAJFIX_TEACHER_BASE_URL=https://api.deepseek.com/v1
+export TRAJFIX_TEACHER_MODEL=deepseek-flash TRAJFIX_AUDITOR_MODEL=deepseek-flash
+read -rsp 'DeepSeek API key: ' TRAJFIX_TEACHER_API_KEY
+echo
+export TRAJFIX_TEACHER_API_KEY
+"$PY" "$FETCH" collect --run "$RUN_ID"
+
+同批中断后用同一个 RUN_ID 恢复。不同实验另取名称。首跑失败题即使第一条修复已成功，也要完成另一条独立修复和四次从头重采样。完成 400 题后，执行以下命令导出并核对题数。
+
+RUN_DIR="results/openhands_teacher/$RUN_ID"
+bash scripts/openhands_teacher.sh export --run "$RUN_ID" > "$RUN_DIR/export_index.json"
+EXPORT_DIR=$("$PY" -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["cases"]==400, d["cases"]; print(d["path"])' "$RUN_DIR/export_index.json")
+cat "$EXPORT_DIR/summary.json"
+
+四个 JSONL 在 "$EXPORT_DIR"，逐题记录在 "$RUN_DIR/cases"。用完整记录生成前面的 CSV、汇总表和图。导出的四类成功与配对轨迹只覆盖一部分尝试。
+
+5. 从四类轨迹启动 Qwen3-8B LoRA 微调
+
+在有两张可用 NVIDIA GPU 的服务器上执行。若使用另一台训练机，将同一 Git 标签的代码及整个导出快照放在训练机项目的 results/openhands_teacher/ 下，先把 EXPORT_DIR 设为该快照的本地路径。setup.sh student 会建独立环境并下载 Qwen/Qwen3-8B 固定版本，模型权重存入 .runtime/qwen3_8b_lora/model/。
+
+bash experiments/rebench400/setup.sh student
+MANIFEST=$(bash scripts/q3add36/train.sh prepare "$EXPORT_DIR" | tail -n 1)
+test -f "$MANIFEST"
+bash scripts/q3add36/train.sh check "$MANIFEST"
+
+下面两组从相同的原始权重顺次启动，示例使用 GPU 0、1，可按机器实际编号替换。B 学首跑成功轨迹，C 在相同 B 数据上追加修复成功轨迹。
+
+bash scripts/q3add36/train.sh fit "$MANIFEST" Solved 0,1
+bash scripts/q3add36/train.sh fit "$MANIFEST" Solved+Recovered 0,1
+
+若要把四次重采样的成功轨迹也作为独立微调对照，使用 Solved+Resampled。与修复成功轨迹一一配对的失败对照使用 Solved+Unrepaired。四组训练各有单独的输出目录和检查点。
+
+bash scripts/q3add36/train.sh fit "$MANIFEST" Solved+Resampled 0,1
+bash scripts/q3add36/train.sh fit "$MANIFEST" Solved+Unrepaired 0,1

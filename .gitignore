@@ -23,6 +23,7 @@
 *.parquet
 *.arrow
 *.jsonl
+!experiments/rebench400/manifest.jsonl
 *.log
 *.zip
 *.tar

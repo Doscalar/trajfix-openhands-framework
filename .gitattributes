@@ -1,0 +1,4 @@
+experiments/rebench400/*.json text eol=lf
+experiments/rebench400/manifest.jsonl text eol=lf
+experiments/rebench400/*.sh text eol=lf
+scripts/openhands_teacher/rebench_v21/exclusions.json text eol=lf

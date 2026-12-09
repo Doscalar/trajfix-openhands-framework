@@ -1,5 +1,4 @@
 """Verify an immutable native image and materialize it for unprivileged, project-local sandboxes."""
-import fcntl
 import hashlib
 import json
 import os
@@ -86,6 +85,7 @@ def hardlink(src, dst):
 
 
 def materialize(image, offline_layout=None, *, cache_dir=None):
+    import fcntl
     ref, pinned = image_ref(image)
     # Evaluation workers may unpack into their own disposable cache under .runtime.
     images = BASE / "images" if cache_dir is None else within(RUNTIME, cache_dir)
