@@ -1,0 +1,241 @@
+{
+  "rules": [
+    "credential_url_userinfo",
+    "api_key_shape"
+  ],
+  "changed_files": [
+    {
+      "path": "exports/Recovered.jsonl",
+      "original_sha256": "51671937ccd00fe7813fccd553539683ff62d1d1106f948f58a08782bada59cb",
+      "published_sha256": "72e62f1f48d2a4e6bce2ae361960fa562cc281c3d6b1b57a578b8910b5d342a4",
+      "replacements": {
+        "credential_url_userinfo": 17
+      }
+    },
+    {
+      "path": "exports/Resampled.jsonl",
+      "original_sha256": "565f0d4bbd50b91892dcbdfc9db715c931e5a61ad2405a510d547fc5fd727395",
+      "published_sha256": "b6d4513a488abc51488c9c7c37e8609d7033c6570aed740770f27b6f10cf89ab",
+      "replacements": {
+        "credential_url_userinfo": 27
+      }
+    },
+    {
+      "path": "exports/Solved.jsonl",
+      "original_sha256": "973946f87d654efe16a6fa7ff14186de0de66bb06b39bc15069dc1938290c046",
+      "published_sha256": "4a53d8faef3a049f8325d79a8ab693308fdb593e842b87a7084fc6cb95547f08",
+      "replacements": {
+        "credential_url_userinfo": 1
+      }
+    },
+    {
+      "path": "exports/Unrepaired.jsonl",
+      "original_sha256": "6d42419bc217c21f317cd1a6e92362db0c9365a9bb30cbb9b75513e65b816bd6",
+      "published_sha256": "c0fad736ebb5374e7bba6b6fb02b9eeef839c2f0c33bb3fe3b84b5d97f065654",
+      "replacements": {
+        "credential_url_userinfo": 17
+      }
+    },
+    {
+      "path": "run/cases/elastic__elasticsearch-py-1157/base.json",
+      "original_sha256": "2b3295be0724b6cf25df43bd7921e85c51844eb7cb01cafab1176b75eb980147",
+      "published_sha256": "5de7181d15a79d1d7ed55d3e5f3c01fc2de7365039d94c18cbf341984ddda316",
+      "replacements": {
+        "credential_url_userinfo": 2
+      }
+    },
+    {
+      "path": "run/cases/elastic__elasticsearch-py-1157/rounds/base/trajectory.json",
+      "original_sha256": "12cb7ee28c8cc547330ca41f94bb447f219c68d9fd936981aad5ac00de3aed59",
+      "published_sha256": "01602c6168099c66a396796967cb0a624c11519e83d4a8364553b93ce9a59c2a",
+      "replacements": {
+        "credential_url_userinfo": 2
+      }
+    },
+    {
+      "path": "run/cases/encode__httpx-524/base.json",
+      "original_sha256": "f883dd36fe600f5916716c0c930375929c8eb95a6d40f7970fde3050d43f3116",
+      "published_sha256": "cfc5463899bd7daafd98d32dc8816a6debca93768f6d6c1b7f0f882191973cb5",
+      "replacements": {
+        "credential_url_userinfo": 2
+      }
+    },
+    {
+      "path": "run/cases/encode__httpx-524/rounds/base/trajectory.json",
+      "original_sha256": "f0c2614d1082362d5c6e3aa5ce37d28e3721b1d8e60ffe0457e4de7cea6cd5eb",
+      "published_sha256": "cd15bfb1e56361717b2c8ccc065cc1ebd312993d986bb6029fa36eabb6d46749",
+      "replacements": {
+        "credential_url_userinfo": 2
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/base.json",
+      "original_sha256": "9a425c43ffd8bc39011191b2b0cef072e6ce9794f1163434bafdfd5db7872559",
+      "published_sha256": "d70ff6465c4cf7764568dbd2143835e608ea8c6f3f4d99946b7cf4dc37e8e8e8",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/repair1_round1.json",
+      "original_sha256": "203f9f0ad4fe7eec20a8e7a4ef9257f3999174c29ec3eb9ef2a5817a0a5fb0f5",
+      "published_sha256": "e37ff7b6e72971fbbeeff0c4bb942d2e9e89ec602643052f38d94dc50def7455",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/repair1_round2.json",
+      "original_sha256": "77e1657bd42649b70508670898ea1f2dd54750863b98e109b746b8de079b32b2",
+      "published_sha256": "796305b5301638c31a62cd0ff9286fbfa99b3fe5dc8db7419066972238fd39a0",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/repair2_round1.json",
+      "original_sha256": "d4a5ef143fdbea98f18d47107417490fd2c1a7c67f3f51ed3989f33042ee5e82",
+      "published_sha256": "652e59e2fe109ce22b87e0838e47f891f3c3d0aeda751b1b18b00eb105ff1fc3",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/repair2_round2.json",
+      "original_sha256": "f7b4da762614c2a58e8352f29f84bf0d926106cb758b8ccfc82198f12c3eacfc",
+      "published_sha256": "9eb92abd6890fcb37a7e83392df5826dad90c247980628d6a34ebe6e0969010c",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/repair3_round1.json",
+      "original_sha256": "16baf77f6fec8514a6498de469acebfa727966a060fc32d88a8c31667d70107e",
+      "published_sha256": "675bc47e43b0f033ad1fb800f70e869630d48106628aa8e8d7d8f3f0b3f4c32e",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/repair4_round1.json",
+      "original_sha256": "c847e1919d072813a00981d1acb2dd5af1a3e610ffad85fa64804918dd9b5cf9",
+      "published_sha256": "b8b46085155636b02222b409ed2a4aaef2bda9b3d78ff80f6fffa11bb50b1be4",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/resample2.json",
+      "original_sha256": "a1b1f29ae814b2fc56fc6135f237f4ed4930abfe001621403170ef5a4c481710",
+      "published_sha256": "aae6bfc3f600acd93ecf4dc41ad84809bda78c9fb48d2a2c14c32bca16c1efe2",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/resample3.json",
+      "original_sha256": "0aa257c90cfbf42171af35bc619d676aa7395528373ee94a75964708158d6d00",
+      "published_sha256": "338aa380de837013f1efe3544e2c7ee0250f28df13888c5b1b6d54ac791273ed",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/resample4.json",
+      "original_sha256": "0c2eecba4f578e893e2b432564f6aa2f23b50bd7f65f42ee3ebbdec8af5e4099",
+      "published_sha256": "b6417c6c9f36a1289cc2c7bd68773b78686507986974592d6cbae68143057d42",
+      "replacements": {
+        "credential_url_userinfo": 20
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/base/trajectory.json",
+      "original_sha256": "0cdff7d92076390c11b8d46b61fae937284aafc6cab549c1125aac3d8386bb31",
+      "published_sha256": "2ee6cec2b755e16fa9f84aab3e61bafbe38c1d94036f92df942a00ad6224a25f",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair1_round1/trajectory.json",
+      "original_sha256": "58a49c570ad89f8150fda969d54e7112ffb9c403f909d1d9f02c1ee5a106f57e",
+      "published_sha256": "78c73ac117cbe240629b89b4a5923cf89bcce24abd54b2010031158679e30288",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair1_round2/trajectory.json",
+      "original_sha256": "54c2a605774da16fb3a040e946d154e0ca2297892084178a8eeb60e5aff9c3d6",
+      "published_sha256": "18c30e73bb4615663eca7005fbacc8e9925ea4e2a4f8985679d14775d5c8f21b",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair2_round1/trajectory.json",
+      "original_sha256": "ebd6a206a81f49e322c118a64be791fb7c79aad963748b0826df102dc5ebcb48",
+      "published_sha256": "6089cbb07d83b45ee190fef1a8812dcdfe356438239812af900707cf05185629",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair2_round2/trajectory.json",
+      "original_sha256": "b0860302a8026331cbdd21d090ae8d2185bb41df3bbbe4b28a88b99584c079bb",
+      "published_sha256": "36f7557a9a24233034ffb94c7617130207dcc20bdc3d3c2a72a269920351dd8a",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair3_round1/trajectory.json",
+      "original_sha256": "dd9d1d856335888c8cf50aee8d722565f5457d9eb2cf95332cb9b12935ac2351",
+      "published_sha256": "2b13642ad70648db6acb00394b18002e21d951e5c45efe94173df3cc1676dc68",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair3_round2/trajectory.json",
+      "original_sha256": "ea0172d621086a2f3e95e87c59e6a1276d2bd692bd92057b3e210dbf71cc84a6",
+      "published_sha256": "eb2537a164279a6ed0dc2b531d3128abfde928a92031e8de42ec0fdb4688ec0d",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/repair4_round1/trajectory.json",
+      "original_sha256": "a20180db691426a856a2485dbd541d92f86f25299e6b25e098c2442c7a406e36",
+      "published_sha256": "1a5c216d0cda993b36594564606585853e2e81a10c35115e6b062ac079c4eb85",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/resample2/trajectory.json",
+      "original_sha256": "9f5c60d7b70cb4abee7aff9a0abf0122da7b0166b5a4f2ac954026c51ad92628",
+      "published_sha256": "c27fd44e6bbb9755ffdf25b1364019155ddb0f0297dc71beac035257b6fc9060",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/resample3/trajectory.json",
+      "original_sha256": "3da2b2865c74bf0d8c17aa476425b14fb0ca6a827a2a26fdbf71d5bfa08ed6a3",
+      "published_sha256": "4edcd27cce4ef0f55d9131e97f3279be7fd0f37888d96ace0d99863a8d58b97f",
+      "replacements": {
+        "credential_url_userinfo": 34
+      }
+    },
+    {
+      "path": "run/cases/hoodiehq__hoodie-764/rounds/resample4/trajectory.json",
+      "original_sha256": "c6a4eaf5abc78ce4745dc989d10989a167c960d3b1cb07e1726d8ffd275171d5",
+      "published_sha256": "ee55d35296e58819ef1bece58ab5aef021f3ea8eeec0b2c99dadf362e0a93d18",
+      "replacements": {
+        "credential_url_userinfo": 20
+      }
+    }
+  ],
+  "note": "Official outcomes describe the original artifacts. Redacted patches or trajectories are publication copies, not byte-identical rerun inputs."
+}

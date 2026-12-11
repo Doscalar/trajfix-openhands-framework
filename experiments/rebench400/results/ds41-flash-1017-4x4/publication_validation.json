@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "archives_verified": 408,
+  "archive_members_and_jsonl_files_verified": 59475,
+  "sensitive_patterns_remaining": 0,
+  "native_completed_cases": 399,
+  "approved_initial_tool_exceptions": 1,
+  "case_outcomes_reproduced": 400,
+  "summary_and_comparison_tables_equal_to_original": true,
+  "redacted_public_files": 29,
+  "redaction_counts": {
+    "credential_url_userinfo": 756
+  },
+  "path_traversal_absolute_path_and_symlink_escape_tests": "passed",
+  "note": "Official scores refer to original files; publication hashes describe sanitized copies.",
+  "inventory_compression_roundtrip": "passed"
+}

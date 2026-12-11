@@ -1,0 +1,7 @@
+comparison,count,instance_ids
+Repair only,10,ta4j__ta4j-181 swellaby__rusty-hook-116 pinojs__pino-513 kurtosis-tech__kurtosis-1446 cli__cli-10429 k8ssandra__k8ssandra-operator-152 mgechev__revive-964 google__starlark-go-422 music-computing__amads-55 facelessuser__pymdown-extensions-2003
+Both,12,phpbench__phpbench-971 nix-community__nixpkgs-fmt-176 wix__detox-2393 testem__testem-1748 hoodiehq__hoodie-764 fyne-io__fyne-5862 bombsimon__wsl-79 zitadel__oidc-400 caikit__caikit-447 mirumee__ariadne-codegen-166 aio-libs__aiohttp-8038 pytask-dev__pytask-218
+Resampling only,5,platers__obsidian-linter-978 veryl-lang__veryl-547 open-telemetry__opentelemetry-go-contrib-4479 bobotig__ebook-reader-dict-2132 deepset-ai__haystack-7929
+Neither,14,ronasit__laravel-swagger-105 hotmeteor__spectator-126 callstack__react-native-paper-572 swagger-api__swagger-parser-1707 salsa-rs__salsa-591 davidlattimore__wild-297 nix-community__nixpkgs-fmt-173 fastify__fast-json-stringify-433 helm__helm-10554 brimsec__zq-2173 lamenezes__simple-model-28 frictionlessdata__goodtables-py-193 asottile__git-code-debt-91 pyro-ppl__numpyro-1877
+Replay blocked,1,hdmf-dev__hdmf-790
+Pending,0,

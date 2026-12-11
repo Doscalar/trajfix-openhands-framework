@@ -1,0 +1,22 @@
+{
+  "accounted_cases": 400,
+  "native_completed_cases": 399,
+  "approved_initial_tool_exceptions": 1,
+  "official_outcomes_checked": 708,
+  "patches_sha256_checked": 801,
+  "trajectory_files_checked": 801,
+  "repair_source_links_checked": 257,
+  "independent_cache_task_ids": 825,
+  "requests_by_returned_model": {
+    "deepseek/deepseek-flash": 12976,
+    "ali/deepseek-v4.1-flash-1017": 24960
+  },
+  "four_jsonl_counts": {
+    "Solved": 306,
+    "Recovered": 52,
+    "Unrepaired": 52,
+    "Resampled": 47
+  },
+  "pipeline_sha256": "359c41b18bb3b357d970d735d3ca8665483b54655a8a645aa7067b24e6721583",
+  "status": "passed"
+}
