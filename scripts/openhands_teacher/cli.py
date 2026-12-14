@@ -10,7 +10,7 @@ from pathlib import Path
 
 from replay_state import ISOLATION_PROFILE
 from task import (ACTION_SECONDS, FLASH, MAX_STEPS, PRO, PROPOSALS, REPAIR_RUNS, RESAMPLES, ROOT,
-                  ROUNDS, SESSION_SECONDS, VERSION, Task, digest, exclusions, identifier, read, save, within)
+                  ROUNDS, SESSION_SECONDS, SUBMISSION_RULE, VERSION, Task, digest, exclusions, identifier, read, save, within)
 
 GROUPS = ("Solved", "Recovered", "Unrepaired", "Resampled")
 RESULTS = within(ROOT, "results/openhands_teacher")
@@ -24,7 +24,7 @@ def protocol():
     sources += sorted(p for p in native.rglob("*") if p.is_file() and p.suffix in (".py", ".json", ".sh")
                       and not p.name.startswith("test_"))
     source_hash = digest([(str(p.relative_to(ROOT)), p.read_text()) for p in sources])
-    return {"version": VERSION, "pipeline_sha256": source_hash, "actor_isolation":ISOLATION_PROFILE,
+    return {"version": VERSION, "submission_rule": SUBMISSION_RULE, "pipeline_sha256": source_hash, "actor_isolation":ISOLATION_PROFILE,
             "openhands": importlib.metadata.version("openhands-ai"),
             "policy_and_diagnosis_and_correction": os.environ.get("TRAJFIX_TEACHER_MODEL", FLASH),
             "independent_auditor": os.environ.get("TRAJFIX_AUDITOR_MODEL", PRO),

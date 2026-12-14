@@ -4,7 +4,7 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +20,17 @@ PROPOSALS = 10
 REPAIR_RUNS = 2
 ROUNDS = 2
 RESAMPLES = 4
+SUBMISSION_RULE = "Every response must include at least one tool call. When you have completed the task, you must call the finish tool to submit your solution. A plain-text response alone does not submit your solution."
+LEGACY_SUBMISSION_RULE = "Use finish when you are done."
 TOOLS = {"execute_bash", "str_replace_editor", "finish"}
+
+
+def require_submission_rule(history):
+    """Fail before a live inference if an experiment bypassed source preparation."""
+    first = next((m for m in history if m.get("role") == "user"), None)
+    content = (first or {}).get("content")
+    if not isinstance(content, str) or not content.partition("\n<issue_description>\n")[0].endswith(SUBMISSION_RULE):
+        raise ValueError("New rollouts require the current submission rule. Prepare archived inputs with Task.experiment_trace().")
 
 
 def within(base, value):
@@ -85,6 +95,7 @@ class Task:
     identity: str
     v21: dict | None = None
     image_config: dict | None = None
+    submission_rule: str = SUBMISSION_RULE
 
     @property
     def workdir(self):
@@ -95,7 +106,7 @@ class Task:
         return cls.from_dict(read(path), excluded)
 
     @classmethod
-    def from_dict(cls, row, excluded):
+    def from_dict(cls, row, excluded, *, image_cache=None):
         repo = repository(row["repo"])
         if repo in excluded:
             raise ValueError(f"Evaluation repository excluded from teacher collection: {repo}")
@@ -108,7 +119,17 @@ class Task:
                 raise ValueError(f"Empty {field}")
         layers = []
         for item in row["lowerdirs"]:
-            layer = within(RUNTIME, within(ROOT, item))
+            if image_cache is None:
+                layer = within(RUNTIME, within(ROOT, item))
+            else:
+                if "rebench_v21" not in row or not image_cache.is_absolute():
+                    raise ValueError("An external cache requires a pinned V2.1 image")
+                stamp = row["image_digest"][7:]
+                if item != f".runtime/swe_rebench_v21/images/{stamp}/rootfs":
+                    raise ValueError("Noncanonical V2.1 image layer")
+                layer = within(image_cache, stamp + "/rootfs")
+                if layer != image_cache / stamp / "rootfs":
+                    raise ValueError("Unexpected link in the external image cache")
             if not layer.is_dir() or any(c in str(layer) for c in ":,\n"):
                 raise ValueError("Invalid prepared image layer")
             layers.append(layer)
@@ -118,7 +139,7 @@ class Task:
         profile = image = None
         if "rebench_v21" in row:
             from rebench_v21.profile import load_config
-            profile, image = load_config(row, excluded)
+            profile, image = load_config(row, excluded, image_cache=image_cache)
         else:
             if not isinstance(f2p, dict) or not f2p or not isinstance(p2p, dict) or f2p.keys() & p2p.keys():
                 raise ValueError("Provide disjoint named test commands and at least one F2P test")
@@ -131,4 +152,35 @@ class Task:
     def public_prompt(self):
         return (f"The repository is in {self.workdir} with its development environment installed. "
                 "Inspect the issue, implement the repair and verify it using the available tools. "
-                "Use finish when you are done.\n<issue_description>\n" + self.issue + "\n</issue_description>")
+                f"{self.submission_rule}\n<issue_description>\n" + self.issue + "\n</issue_description>")
+
+    def for_replay(self, trace):
+        """Offline audit only. Match the original rule without changing the archived trace."""
+        header = trace.get("header", [])
+        if len(header) == 2 and header[1].get("role") == "user":
+            legacy = replace(self, submission_rule=LEGACY_SUBMISSION_RULE)
+            if header[1].get("content") == legacy.public_prompt():
+                return legacy
+        return self
+
+    def experiment_trace(self, trace):
+        """Project an exact historical prompt onto the current submission rule for new sampling."""
+        header = trace.get("header", [])
+        if (len(header) != 2 or header[0].get("role") != "system"
+                or header[1].get("role") != "user"):
+            raise ValueError("Unexpected task message structure")
+        current = replace(self, submission_rule=SUBMISSION_RULE).public_prompt()
+        if header[1].get("content") == current:
+            return trace
+        legacy = replace(self, submission_rule=LEGACY_SUBMISSION_RULE).public_prompt()
+        if header[1].get("content") != legacy:
+            raise ValueError("Archived task prompt differs beyond the submission rule")
+        # Never do free-text replacement inside issue descriptions or tool results.
+        new_header = [dict(header[0]), {**header[1], "content": current}]
+        updated = {**trace, "header": new_header}
+        updated["prompt_migration"] = {"source_header_sha256": digest(header),
+                                       "active_header_sha256": digest(new_header)}
+        if trace.get("replay_contract") is not None:
+            from replay_contract import derive_prompt_contract
+            updated["replay_contract"] = derive_prompt_contract(trace, self, new_header)
+        return updated

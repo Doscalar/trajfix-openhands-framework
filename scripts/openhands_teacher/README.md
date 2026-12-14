@@ -1,5 +1,7 @@
 # OpenHands 教师采集和轨迹修复
 
+1214Version 的三组配对实验使用[独立运行手册](../../experiments/paired1214/README.md)。新采样的统一提交规则在 `task.py` 中，历史首跑仅在新实验副本中替换旧提交规则。下文介绍原有通用采集入口。
+
 `bash scripts/openhands_teacher.sh inspect` 在项目根目录显示协议、OpenHands 版本和代码指纹。这个入口对应论文第 4.3 节的下游训练数据采集。第 3.2 节的 400 条失败轨迹比较使用另一种轮数设置。[TrajFix 第 4.3 节](https://openreview.net/pdf?id=sU2zvAm0va#page=8)
 
 ## SWE-rebench V2.1

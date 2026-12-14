@@ -208,6 +208,21 @@ def checked_contract(trace, task, count):
     return contract
 
 
+def derive_prompt_contract(trace, task, header):
+    """Validate the parent and link a derived replay view to the archived evidence."""
+    parent = checked_contract(trace, task, len(trace["steps"]))
+    identity = {**parent["identity"], "header": digest(header),
+                "parent_header": parent["identity"]["header"],
+                "parent_last_link": parent["last_link"]}
+    prev = digest([FORMAT, identity])
+    records = []
+    for record in parent["records"]:
+        contents = {k: v for k, v in record.items() if k != "link"}
+        prev = digest([prev, contents])
+        records.append({**contents, "link": prev})
+    return {**parent, "identity": identity, "records": records, "last_link": prev}
+
+
 class LayerHistory:
     """Expand the writer's deltas without transferring file bodies into the public conversation."""
     def __init__(self, initial):

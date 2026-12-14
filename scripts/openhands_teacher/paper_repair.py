@@ -29,7 +29,7 @@ def original_failure(task, source):
         sha=hashlib.sha256(source["patch"].encode("utf8","surrogateescape")).hexdigest()
         if (score.get("task")!=task.id or score.get("task_digest")!=task.identity or score.get("patch_sha256")!=sha):
             raise ValueError("Stored official result does not identify this task and patch")
-    return source
+    return task.experiment_trace(source)
 
 
 def actor(task, source=None, count=0, factory=fresh_box):
@@ -200,6 +200,19 @@ def checked_candidate(task, source, proposal, n, slot, folder, factory, live):
         row=session.step(proposal)
         after=snapshot(box,row["tree"]) if row["tree"]!=before["tree"] else before
         proof=measured_scope(task,factory,before,after,proposal,n,slot,folder,session.last_tool_status)
+        if live.get("check_execution") and proof["ok"]:
+            call = proposal["tool_calls"][0]["function"]
+            reason = None
+            if proof["tool_status"]["tool_error"]:
+                reason = "tool_error"
+            elif (call["name"] == "str_replace_editor" and
+                  json.loads(call["arguments"]).get("command") != "view" and
+                  proof["before_tree"] == proof["after_tree"]):
+                reason = "no_editor_effect"
+            elif row["observation"] is None:
+                reason = "executor_must_submit"
+            if reason:
+                return {**proof, "ok": False, "reason": reason}
         if proof["ok"]:
             # The accepted action ran once. The rollout inherits that same shell, editor and checkout.
             live["stack"].enter_context(trial.pop_all())
@@ -243,14 +256,14 @@ def continue_accepted(task,models,source,selected,folder,factory,live):
     return session.rollout()
 
 
-def round_once(task, models, source, previous, label, folder, factory=fresh_box):
+def round_once(task, models, source, previous, label, folder, factory=fresh_box, *, check_execution=False):
     require_isolated_trace(source)
     if source.get("public_notices"):raise ValueError("Paper repair cannot use a source with external feedback")
     folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
     if hasattr(models,"begin_round"):models.begin_round(folder)
     decision=folder/"private/decision.json";public=folder/"trajectory.json"
     with ExitStack() as stack:
-        live={"stack":stack,"models":models}
+        live={"stack":stack,"models":models,"check_execution":check_execution}
         def scope_check(proposal,n,slot):
             save(folder/"progress.json",{"phase":"candidate_scope","step":n,"attempt":slot})
             return checked_candidate(task,source,proposal,n,slot,folder,factory,live)
@@ -259,7 +272,9 @@ def round_once(task, models, source, previous, label, folder, factory=fresh_box)
         else:
             save(folder/"progress.json",{"phase":"diagnosis"})
             selected=select_step(task,models,source,previous,scope_check)
-            save(decision,selected)
+            # Infrastructure interruptions must be resumable from the same journal.
+            if not check_execution or selected.get("status") != "replay_environment_error":
+                save(decision,selected)
         if selected.get("status"):
             save(folder/"progress.json",{"phase":selected["status"]})
             return selected

@@ -59,7 +59,7 @@ def _live(entry):
     source_path=within(ROOT,entry["trace"])
     task_path=within(ROOT,entry["task"])
     raw=read(source_path); trace=raw.get("trace",raw)
-    task=Task.load(task_path,set())
+    task=Task.load(task_path,set()).for_replay(trace)
     steps=trace["steps"];count=entry.get("steps",len(steps))
     if type(count) is not int or not 0<=count<=len(steps):
         raise ValueError("Prefix length is outside the recorded trace")

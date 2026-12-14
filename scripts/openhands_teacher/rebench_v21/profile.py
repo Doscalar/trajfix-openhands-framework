@@ -58,10 +58,21 @@ def validate(row):
     return p
 
 
-def load_config(row, excluded):
+def load_config(row, excluded, *, image_cache=None):
     p = validate(row)
     check_repo(row["repo"], p["repo_identity"], excluded)
     stamp = row["image_digest"]
+    if image_cache is not None:
+        directory = image_cache / stamp[7:]
+        receipt = directory / "image.json"
+        if within(image_cache, receipt) != receipt:
+            raise ValueError("Unexpected link in the image receipt")
+        info = read(receipt)
+        expected = f".runtime/swe_rebench_v21/images/{stamp[7:]}/rootfs"
+        if (row["lowerdirs"] != [expected] or info["rootfs"] != expected or
+                info["pinned_digest"] != stamp or not (directory / "rootfs").is_dir()):
+            raise ValueError("Invalid external V2.1 image receipt")
+        return p, info
     directory = BASE / "images" / stamp[7:]
     info = read(directory / "image.json")
     if (info["pinned_digest"] != stamp or row["lowerdirs"] != [info["rootfs"]]

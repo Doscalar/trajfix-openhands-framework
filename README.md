@@ -1,4 +1,18 @@
-# TrajFix OpenHands 框架存档
+# TrajFix 1214Version ｜ 大规模配对实验
+
+**给执行 Agent 的入口**　先读 [三组实验运行手册](experiments/paired1214/README.md)。本分支使用运行机器已有的数据，入口为 `bash experiments/paired1214/run.sh`。只做轨迹修复实验，不启动模型训练。
+
+| 实验 | 对照 | 题单 |
+|---|---|---|
+| 1 | 全新重采样、重新运行原版 TrajFix、h/j/k 多尺度回退后纠正，各三条分支 | 全部合格首跑失败题 |
+| 2 | 只用 h、只用 j、只用 k、随机起点、固定步数，对照实验一的原版和多尺度结果 | 默认按语言分层抽取 200 题 |
+| 3 | 同一次自主续跑后，停止、修原始 T0、修新失败 T1 | 与实验二同题，另按自主失败逐条配对 |
+
+**推荐顺序**　安装教师环境 → `run.sh test` → `run.sh check` → `run.sh run` → 核验 `results/paired1214/<批次号>/report/`。手册提供完整 Bash 命令和输入格式，只有 `run` 调用付费模型。已有 Pro 首跑轨迹请在预检时提供 `--bases`，避免重复采集。下方保留原仓库资料，旧版 400 题流程不属于本次实验。
+
+---
+
+## TrajFix OpenHands 框架存档
 
 这个快照保存教师轨迹采集、轨迹修复、Qwen3-8B LoRA 微调和本项目原生 SWE-bench 评测的源码。实验起点为 [TrajFix-baselines](https://github.com/yanyi74/TrajFix-baselines)。
 

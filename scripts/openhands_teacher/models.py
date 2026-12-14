@@ -4,7 +4,7 @@ import os
 import re
 
 from openai import OpenAI
-from task import FLASH, PRO
+from task import FLASH, PRO, require_submission_rule
 
 DIAGNOSE = """Analyze the latest failed trajectory, numbered from 1. Locate its earliest actionable
 error after any previously corrected prefix. Use the reference diff and test patch only to attribute
@@ -99,6 +99,8 @@ class Models:
         self.seen = set()
 
     def complete(self, role, history, tools=None):
+        if role == "rollout":
+            require_submission_rule(history)
         audit = role == "audit"
         model = self.pro if audit else self.flash
         kwargs = {"tools": tools} if tools else {}

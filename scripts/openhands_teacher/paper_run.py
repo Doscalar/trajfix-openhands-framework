@@ -74,6 +74,7 @@ def run(args,protocol,check_identity):
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         settings={**protocol(),"method":"paper","initial_rollouts":0,"independent_resamples_per_initial_failure":0,
                   "source_file":str(source_path.relative_to(ROOT)),"source_sha256":sha(source_path),
+                  "prompt_migration":base.get("prompt_migration"),
                   "task_file":str(task_path.relative_to(ROOT)),"task_file_sha256":sha(task_path),
                   "task_digest":task.identity,"original_steps":len(base["steps"]),"original_official_passed":False,
                   "fixed_error_step":None,"external_rollout_messages":False,"execution_feedback_to_corrector":False,
