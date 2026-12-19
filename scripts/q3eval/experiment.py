@@ -34,7 +34,7 @@ def method():
 
 def bind_run(root, manifest, arm):
     selected, ck = weights(manifest, arm)
-    fixed = {"protocol": PROTOCOL, "code_sha256": method(), "training_pool": TRAIN_SHA,
+    fixed = {"protocol": PROTOCOL, "code_sha256": method(), "training_pool": selected.get("training_pool_sha256",TRAIN_SHA),
              "train_manifest_sha256": selected["manifest_sha256"], "splits": SOURCES,
              "pro_harness_sha256": PRO_BUNDLE_SHA, "swebench": SWEBENCH_VERSION,
              "trials": list(TRIALS), "max_steps": LIMIT, "context": CONTEXT, "temperature": 1, "top_p": .95}

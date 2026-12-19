@@ -109,7 +109,12 @@ def episode(backend, public, image, trial):
     state = State(session_id=f"{public['suite']}-{public['instance_id']}-{trial}")
     state.iteration_flag.max_value = LIMIT
     append(state, agent.get_system_message(), EventSource.AGENT)
-    if public["workdir"] == "/testbed":
+    if getattr(backend,"amb",False):
+        from task import SUBMISSION_RULE
+        prompt = (f"The repository is in {public['workdir']} with its development environment installed. "
+                  f"Inspect the issue, implement the repair and verify it using the available tools. {SUBMISSION_RULE}"
+                  "\n<issue_description>\n"+public["issue"]+"\n</issue_description>")
+    elif public["workdir"] == "/testbed":
         prompt = public_user({"problem_statement": public["issue"], "base_commit": public["base_commit"]}, image["static"])
     else:
         prompt = (f"The repository is in {public['workdir']}. Implement the requested change and verify it. "
@@ -144,6 +149,8 @@ def episode(backend, public, image, trial):
                 raise ValueError("Unexpected CodeAct action " + type(action).__name__)
             append(state, perform(action, box), EventSource.ENVIRONMENT, action)
         patch = box.call("export")["patch"]
+    if getattr(backend, "amb", False) and stop != "finish":
+        patch = ""
     return {"patch": patch, "stop": stop, "steps": steps, "model_calls": model.count}
 
 
@@ -156,6 +163,7 @@ def main():
                 if backend is not None:
                     raise ValueError("Actor already initialized")
                 backend = Peer([str(POLICY_PY), "-B", str(HERE / "inference.py")], sys.stderr)
+                backend.amb = "amb_group" in job["init"]["binding"]
                 stack.callback(backend.close)
                 return backend.call(job)
             return episode(backend, job["public"], job["image"], job["trial"])

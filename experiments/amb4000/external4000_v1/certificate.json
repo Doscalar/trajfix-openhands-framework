@@ -1,0 +1,212 @@
+{
+  "benchmarks": {
+    "multilingual": {
+      "config": "default",
+      "dataset": "SWE-bench/SWE-bench_Multilingual",
+      "revision": "846e647b9f33c0b51b739d005d13d85493c9af09",
+      "split": "test",
+      "tasks": 300
+    },
+    "pro": {
+      "config": "v1",
+      "dataset": "ScaleAI/SWE-bench_Pro",
+      "revision": "2d52cb3df914a3fcf80c7f66738b3a88ae37fc50",
+      "split": "test",
+      "tasks": 731
+    },
+    "verified": {
+      "config": "default",
+      "dataset": "SWE-bench/SWE-bench_Verified",
+      "revision": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "split": "test",
+      "tasks": 500
+    }
+  },
+  "build_sha256": "9e3adf9299a49d95b5ba9b7d24a08fde9a5a0d7de571d4384f3ddc9be15e5c21",
+  "counts": [
+    {
+      "add_2600": 1075,
+      "gym_1000": 1000,
+      "language": "python",
+      "rebench_3000": 1241,
+      "retained_400": 166,
+      "total": 2241
+    },
+    {
+      "add_2600": 671,
+      "gym_1000": 0,
+      "language": "go",
+      "rebench_3000": 774,
+      "retained_400": 103,
+      "total": 774
+    },
+    {
+      "add_2600": 256,
+      "gym_1000": 0,
+      "language": "js",
+      "rebench_3000": 295,
+      "retained_400": 39,
+      "total": 295
+    },
+    {
+      "add_2600": 228,
+      "gym_1000": 0,
+      "language": "rust",
+      "rebench_3000": 263,
+      "retained_400": 35,
+      "total": 263
+    },
+    {
+      "add_2600": 156,
+      "gym_1000": 0,
+      "language": "java",
+      "rebench_3000": 180,
+      "retained_400": 24,
+      "total": 180
+    },
+    {
+      "add_2600": 103,
+      "gym_1000": 0,
+      "language": "php",
+      "rebench_3000": 119,
+      "retained_400": 16,
+      "total": 119
+    },
+    {
+      "add_2600": 101,
+      "gym_1000": 0,
+      "language": "ts",
+      "rebench_3000": 117,
+      "retained_400": 16,
+      "total": 117
+    },
+    {
+      "add_2600": 10,
+      "gym_1000": 0,
+      "language": "c",
+      "rebench_3000": 11,
+      "retained_400": 1,
+      "total": 11
+    },
+    {
+      "add_2600": 0,
+      "gym_1000": 0,
+      "language": "cpp",
+      "rebench_3000": 0,
+      "retained_400": 0,
+      "total": 0
+    },
+    {
+      "add_2600": 2600,
+      "gym_1000": 1000,
+      "language": "total",
+      "rebench_3000": 3000,
+      "retained_400": 400,
+      "total": 4000
+    }
+  ],
+  "created_date_Asia_Shanghai": "2026-12-19",
+  "cross_pool_policy": "Retain original 400 in order. Keep SWE-Gym projects out of new Rebench rows and keep all original projects out of SWE-Gym.",
+  "excluded_github_ids": 64,
+  "exclusions_sha256": "158bd89f589c85edf4c90a227a54e8323e79cdd1628bf73df2f4b71182f48be9",
+  "gym_counts": {
+    "Project-MONAI/MONAI": 196,
+    "bokeh/bokeh": 13,
+    "conan-io/conan": 44,
+    "dask/dask": 86,
+    "facebookresearch/hydra": 38,
+    "pandas-dev/pandas": 438,
+    "pydantic/pydantic": 51,
+    "python/mypy": 134
+  },
+  "gym_eligible": 1763,
+  "gym_excluded": {
+    "repo_of_retained": 675
+  },
+  "gym_excluded_repos": {
+    "getmoto/moto": 343,
+    "iterative/dvc": 225,
+    "modin-project/modin": 107
+  },
+  "gym_reader_sha256": "3cc06f2b38363bcb2726a16d20f03c3277a98dda029a3c8cbd2c44fc61396430",
+  "gym_repositories": 8,
+  "known_old_names": 19,
+  "language_rule": "TrajFix Table 16, common languages, minimum one per available language, largest remainder, capacity redistribution by highest weight/(count+1). No Ruby; both C++ candidates previously rejected.",
+  "new_controls": 0,
+  "old_certificate_sha256": "340ef195b275597e218c803c25e1f652c430d867887c57f6c4007c5f23680f62",
+  "old_manifest_sha256": "cebab24af2dd753b8cbebcf8df897df3dfcdde4bf28fdb9cd1307bd64935b27a",
+  "old_review_sha256": "67509c7934877546305248305fb732de9f35be68364c876cf9704232081728a7",
+  "ordering": "ascending SHA-256 of seed|revision|language|github_id|pr for rebench and seed|revision|github_id|pr for SWE-Gym after exclusions",
+  "overlap_evaluation_ids": 0,
+  "overlap_evaluation_names": 0,
+  "previously_rejected_not_used": 391,
+  "rank_sha256": {
+    "c": "53feb3a2c43d378db14574ece97b8036fb6066c781990a1b2c74abf460bae20c",
+    "cpp": "1090821f5508fb38c995db2178d2378b6f54048efb39f0f1684e7632e7501961",
+    "go": "b8ac4c0520be882663fa806293ab54021ef6e9ebcc2b7fc7af56f621f897e52c",
+    "java": "aecbfc4778e9cfe77c58ac277be4e302af34e405a945dac2b291d27da5c87239",
+    "js": "87fce66e23f044626d40a85bb26113f1d0e09c06d8ee0899847145975ad9dfea",
+    "php": "77295f2f58c12fffe7e6a6f788645f711ade766f7c9e592f77845d9800f094e4",
+    "python": "b7b244911ed3b92725e515c933388eac0f63e1a589f653786c0b62e3f87e5236",
+    "rust": "099630739f63b9878a311861707c0fac83ab2a59bbd9f8377e0641c5dc633ba0",
+    "ts": "051a7df3146dc9501dc00d489bc930e332c6e5677d59580a2896a5fe32c3b1eb"
+  },
+  "rebench_eligible_before_draw": 18950,
+  "rebench_excluded_gym_candidates": {
+    "python": 584
+  },
+  "rebench_final_quotas": {
+    "c": 11,
+    "cpp": 0,
+    "go": 774,
+    "java": 180,
+    "js": 295,
+    "php": 119,
+    "python": 1241,
+    "rust": 263,
+    "ts": 117
+  },
+  "rebench_initial_quotas": {
+    "c": 11,
+    "cpp": 1,
+    "go": 774,
+    "java": 180,
+    "js": 295,
+    "php": 119,
+    "python": 1240,
+    "rust": 263,
+    "ts": 117
+  },
+  "rebench_repositories": 1586,
+  "rebench_seed": "TRAJFIX-rebench-v21-external400-v1",
+  "rebench_sources": {
+    "swe-rebench-v1": 836,
+    "swe-rebench-v2": 2164
+  },
+  "repository_overlap_between_groups": 0,
+  "reserve_counts": {
+    "SWE-Gym/SWE-Gym": 763,
+    "ibragim-bad/SWE-rebench-V2.1": 14975
+  },
+  "reserve_languages": {
+    "c": 1,
+    "go": 1354,
+    "java": 337,
+    "js": 1254,
+    "php": 227,
+    "python": 9415,
+    "rust": 737,
+    "ts": 1650
+  },
+  "rollouts": 0,
+  "state": "frozen_selection",
+  "swegym_seed": "TRAJFIX-external4000-swegym-v1",
+  "training_runs": 0,
+  "unique_github_repositories": 1594,
+  "unique_prs": 4000,
+  "validation_counts": {
+    "metadata_only": 3600,
+    "previous_dual_controls": 400
+  },
+  "version": "external4000_v1"
+}

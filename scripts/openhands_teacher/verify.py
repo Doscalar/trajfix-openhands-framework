@@ -13,6 +13,8 @@ def test_results(task, box):
 
 
 def grade(task, patch, factory=fresh_box, *, output=None, inspect_unqualified=False):
+    if hasattr(task, "gym_grade"):
+        return task.gym_grade(task, patch, output)
     if task.v21:
         from rebench_v21.grade import grade as native_grade
         return native_grade(task, patch, output=output, inspect_unqualified=inspect_unqualified)

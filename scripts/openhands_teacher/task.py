@@ -1,4 +1,5 @@
 """Task contract and protocol for the downstream TrajFix collection (paper section 4.3)."""
+from __future__ import annotations
 import hashlib
 import json
 import os

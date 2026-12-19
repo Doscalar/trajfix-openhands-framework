@@ -1,6 +1,22 @@
-# TrajFix 1214Version ｜ 大规模配对实验
+# 1214Version ｜ AMB 4000 题实验
 
-**给执行 Agent 的入口**　先读 [三组实验运行手册](experiments/paired1214/README.md)。本分支使用运行机器已有的数据，入口为 `bash experiments/paired1214/run.sh`。只做轨迹修复实验，不启动模型训练。
+**给执行 Agent**　从 [4000 题运行手册](experiments/amb4000/README.md) 开始。当前批次执行 0–8、11、12，跳过 9 和 10。题单、候补、数据版本和校验和在 [external4000_v1](experiments/amb4000/external4000_v1)。本次统一用 1214 教师，4000 题全部重新首跑。h ≤ 3 使用 HHH，h > 3 使用 HJK。
+
+```bash
+bash experiments/amb4000/run.sh plan
+bash experiments/amb4000/run.sh setup
+bash experiments/amb4000/run.sh sources
+# 按手册在执行机配置 API、GPU 和运行号后，以下命令会产生费用并训练学生。
+bash experiments/amb4000/run.sh all
+```
+
+第一次准备请预留足够的镜像缓存和训练空间。已有配对实验原始结果的 PR 是历史快照，不能作为本批成绩。
+
+---
+
+## 历史三组实验
+
+仅在复现旧三组设计时使用 [三组实验运行手册](experiments/paired1214/README.md) 和 `bash experiments/paired1214/run.sh`。该旧入口只做轨迹修复。
 
 | 实验 | 对照 | 题单 |
 |---|---|---|

@@ -1,6 +1,7 @@
 """TrajFix Appendix B prompts and private, per-attempt receipts for fresh teacher samples."""
 import ast
 import collections
+from contextvars import ContextVar
 import json
 import re
 from pathlib import Path
@@ -8,6 +9,9 @@ from pathlib import Path
 from models import Models, messages
 from paper_prompts import CORRECTION, DIAGNOSIS
 from task import digest, read, save
+
+# Scoped to one experiment worker. Other callers retain the paper defaults.
+request_guard = ContextVar("trajfix_request_guard", default=None)
 
 
 def native_correction(raw, expected_step):
@@ -77,13 +81,21 @@ class PaperModels(Models):
         signature=digest([model,role,history,tools,1.0,.95,32768])
         if file.is_file():
             previous=read(file)
+            if request_guard.get() is not None:
+                request_guard.get().validate(previous)
             if previous["input_sha256"]!=signature:
                 raise ValueError("Inputs changed while resuming a recorded model decision")
             self.seen.add((role,model,previous["model"]))
             return previous["output"]
+        guard = request_guard.get()
+        if guard is not None:
+            guard.before(history, tools)
         output=super().complete(role,history,tools)
-        save(file,{**self.last_receipt,"role":role,"requested":model,"prior_tools":prior,
-                   "input_sha256":signature,"output":output})
+        receipt={**self.last_receipt,"role":role,"requested":model,"prior_tools":prior,
+                 "input_sha256":signature,"output":output}
+        save(file,receipt)
+        if guard is not None:
+            guard.after(receipt)
         return output
 
     def diagnose(self, payload):

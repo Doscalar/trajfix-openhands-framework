@@ -1,5 +1,7 @@
 # Keep Linux scripts, replay source hashes and ARCHIVE.sha256 portable across Git clients.
 * text=auto eol=lf
+experiments/amb4000/external4000_v1/** -text
+experiments/amb4000/external4000_v1/*.csv whitespace=cr-at-eol
 experiments/rebench400/*.json text eol=lf
 experiments/rebench400/manifest.jsonl text eol=lf
 experiments/rebench400/*.sh text eol=lf

@@ -25,6 +25,16 @@ def checked_score(task, trace):
     patch = hashlib.sha256(trace["patch"].encode("utf8", "surrogateescape")).hexdigest()
     if s.get("reason") == "private_test_patch_does_not_apply":
         raise RuntimeError("Verifier could not apply its own test patch")
+    if hasattr(task, "gym"):
+        if (s.get("task") != task.id or s.get("task_digest") != task.identity
+                or s.get("patch_sha256") != patch or s.get("observed_head") != task.head
+                or not s.get("checkout_valid") or s.get("image") != task.gym["image_name"]
+                or s.get("upstream") != task.gym["revision"] or s.get("test_command") != task.gym["test_cmd"]):
+            raise ValueError("Invalid Gym receipt")
+        if s.get("reason") != "invalid_candidate_patch" and (
+                s.get("native_reward") != int(s["passed"]) or set(s["fail_to_pass"]) != set(task.f2p)
+                or set(s["pass_to_pass"]) != set(task.p2p) or s.get("log_parser") != task.gym["parser"]):
+            raise ValueError("Incomplete Gym verdict")
     if task.v21:
         if (s.get("task") != task.id or s.get("task_digest") != task.identity or
                 s.get("observed_head") != task.head or not s.get("checkout_valid") or
@@ -191,11 +201,11 @@ class Engine:
         result["archive_sha"] = sha(raw)
         return result
 
-    def rollout(self, folder, base, start):
+    def rollout(self, folder, base, start, *, checkpoint=None):
         """Fresh draw or true fork. Only a restart restores a partly consumed tool queue."""
         parent = base["trace_sha"] if base else None
         k = start - 1 if base else 0
-        if base and not 0 < k < base["steps"]:
+        if base and not 0 < k < base["steps"] + int(checkpoint is not None):
             raise ValueError("Invalid rollback position")
         freeze(folder/"origin.json", {"task": self.task.identity, "source": parent, "keep": k})
         current = folder/"trajectory.json"
@@ -227,6 +237,8 @@ class Engine:
                 if base and (session.header != source["header"] or session.tools != source["tools"]):
                     raise ValueError("Actor differs from archived runtime")
                 if not prior:
+                    if checkpoint is not None and box.call("context_fingerprint") != checkpoint:
+                        raise paper.PrefixMismatch({"step":k,"reason":"context_state_changed"})
                     save(folder/"runtime.json", box.replay_resources)
                 session.output_dir = folder
                 trace = session.rollout()
@@ -247,7 +259,7 @@ class Engine:
         parent = source["trace_sha"]
         prior = None
         if previous:
-            prior = read(folder.parent/"fix1"/"round.json")["diagnosis"]
+            prior = read(self.case/Path(previous["trace"]).parent/"round.json")["diagnosis"]
         else:
             src = paper.original_failure(self.task, src)
         freeze(folder/"origin.json", {"task": self.task.identity, "source": parent, "previous": prior})

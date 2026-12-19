@@ -1,0 +1,68 @@
+{
+  "bokeh/bokeh": {
+    "canonical": "bokeh/bokeh",
+    "github_id": 3834332,
+    "requested": "bokeh/bokeh",
+    "url": "https://github.com/bokeh/bokeh"
+  },
+  "conan-io/conan": {
+    "canonical": "conan-io/conan",
+    "github_id": 47190624,
+    "requested": "conan-io/conan",
+    "url": "https://github.com/conan-io/conan"
+  },
+  "dask/dask": {
+    "canonical": "dask/dask",
+    "github_id": 28782747,
+    "requested": "dask/dask",
+    "url": "https://github.com/dask/dask"
+  },
+  "facebookresearch/hydra": {
+    "canonical": "hydra-ecosystem/hydra",
+    "github_id": 191632914,
+    "requested": "facebookresearch/hydra",
+    "url": "https://github.com/hydra-ecosystem/hydra"
+  },
+  "getmoto/moto": {
+    "canonical": "getmoto/moto",
+    "github_id": 8277372,
+    "requested": "getmoto/moto",
+    "url": "https://github.com/getmoto/moto"
+  },
+  "iterative/dvc": {
+    "canonical": "treeverse/dvc",
+    "github_id": 83878269,
+    "requested": "iterative/dvc",
+    "url": "https://github.com/treeverse/dvc"
+  },
+  "modin-project/modin": {
+    "canonical": "modin-project/modin",
+    "github_id": 138224079,
+    "requested": "modin-project/modin",
+    "url": "https://github.com/modin-project/modin"
+  },
+  "pandas-dev/pandas": {
+    "canonical": "pandas-dev/pandas",
+    "github_id": 858127,
+    "requested": "pandas-dev/pandas",
+    "url": "https://github.com/pandas-dev/pandas"
+  },
+  "project-monai/monai": {
+    "canonical": "project-monai/monai",
+    "github_id": 214485001,
+    "requested": "project-monai/monai",
+    "url": "https://github.com/Project-MONAI/MONAI"
+  },
+  "pydantic/pydantic": {
+    "canonical": "pydantic/pydantic",
+    "github_id": 90194616,
+    "requested": "pydantic/pydantic",
+    "url": "https://github.com/pydantic/pydantic"
+  },
+  "python/mypy": {
+    "canonical": "python/mypy",
+    "github_id": 7053637,
+    "requested": "python/mypy",
+    "url": "https://github.com/python/mypy"
+  }
+}

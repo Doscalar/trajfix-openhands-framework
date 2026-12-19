@@ -39,14 +39,34 @@ def weights(manifest, arm):
     source = project_path(Path(manifest))
     source, m = load_manifest(source)
     name = arm_for(arm, m) if arm != "A" else "A"
-    if sha(TRAIN_SEAL) != TRAIN_SHA:
-        raise ValueError("Frozen external training manifest has changed")
-    eligible = {json.loads(line)["instance_id"] for line in TRAIN_SEAL.read_text().splitlines()}
+    cohort_hash = TRAIN_SHA
+    if "amb_group" in m:
+        import hashlib
+        root = source.parents[3]
+        if (root.parent != ROOT/"results/amb4000" or
+                source != root/"students"/ident(m["amb_group"])/"data/train.json"):
+            raise ValueError("Invalid AMB student path")
+        accepted = read(root/"accepted.json")
+        cohort_hash = hashlib.sha256(json.dumps(accepted,sort_keys=True,ensure_ascii=True).encode()).hexdigest()
+        protocol = read(root/"protocol.json")
+        if (len(accepted)!=4000 or cohort_hash!=protocol["accepted"] or cohort_hash!=m["amb_accepted"]
+                or sha(root/"export/selections.json")!=m["amb_export_sha"]
+                or protocol["selection"]!=sha(ROOT/"experiments/amb4000/external4000_v1/SHA256SUMS")):
+            raise ValueError("Changed AMB training population")
+        eligible = {item["id"] for item in accepted}
+        if len(eligible)!=4000:
+            raise ValueError("Duplicate AMB instance")
+    else:
+        if sha(TRAIN_SEAL) != TRAIN_SHA:
+            raise ValueError("Frozen external training manifest has changed")
+        eligible = {json.loads(line)["instance_id"] for line in TRAIN_SEAL.read_text().splitlines()}
     outside = {row["instance_id"] for row in m["rows"].values()} - eligible
     if outside:
-        raise ValueError("Training manifest contains tasks outside the frozen 400")
-    binding = {"arm": name, "manifest_sha256": sha(source), "training_pool_sha256": TRAIN_SHA,
+        raise ValueError("Training manifest contains tasks outside the frozen cohort")
+    binding = {"arm": name, "manifest_sha256": sha(source), "training_pool_sha256": cohort_hash,
                "base_revision": BASE_REVISION}
+    if "amb_group" in m:
+        binding["amb_group"] = m["amb_group"]
     if name == "A":
         return binding, None
     folder = source.parent.parent / "training" / name
@@ -115,5 +135,6 @@ def summarize(ids, records):
     complete = len(by_id) == total
     return {"tasks": n, "expected_trials": total, "scored_trials": len(by_id),
             "pending_trials": total - len(by_id), "resolved_trials": hits, "tasks_with_any_pass": any_hit,
-            "complete": complete, "avg_at_4_pct": 100 * hits / total if complete else None,
+            "complete": complete, "pass_at_1_pct": 100 * sum(hit for (_,trial),hit in by_id.items() if trial==1) / n if complete else None,
+            "avg_at_4_pct": 100 * hits / total if complete else None,
             "pass_at_4_pct": 100 * any_hit / n if complete else None}

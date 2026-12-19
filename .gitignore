@@ -24,6 +24,7 @@
 *.arrow
 *.jsonl
 !experiments/rebench400/manifest.jsonl
+!experiments/amb4000/external4000_v1/*.jsonl
 *.log
 *.zip
 *.tar

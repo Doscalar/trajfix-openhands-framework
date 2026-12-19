@@ -131,7 +131,11 @@ def main():
             if "init" in item:
                 if callback is not None:
                     raise ValueError("Model worker initialized twice")
-                callback = resources.enter_context(engine(item["init"]))
+                if "amb_group" in item["init"]["binding"]:
+                    from amb_inference import transformer
+                    callback = transformer(item["init"])
+                else:
+                    callback = resources.enter_context(engine(item["init"]))
                 return True
             if callback is None:
                 raise ValueError("Missing checkpoint binding")

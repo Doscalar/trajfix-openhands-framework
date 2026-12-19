@@ -52,6 +52,26 @@ class Checkout(Repository):
 
     def handle(self, req):
         op = req["op"]
+        if op == "context_fingerprint":
+            # Supervisor-only metadata. Expose no extra agent tool or dialogue.
+            import stat
+            from pathlib import Path
+            sig = hashlib.sha256()
+            for p in sorted(Path("/tmp").rglob("*")):
+                if p == Path(self.index_dir.name) or Path(self.index_dir.name) in p.parents:
+                    continue
+                st = p.lstat()
+                sig.update(str((str(p),st.st_mode)).encode())
+                if stat.S_ISREG(st.st_mode):
+                    with p.open("rb") as f:
+                        for block in iter(lambda:f.read(262144),b""):
+                            sig.update(block)
+                elif stat.S_ISLNK(st.st_mode):
+                    sig.update(os.fsencode(os.readlink(p)))
+            term = self.terminal
+            return {"tree": self.tree(), "tmp": sig.hexdigest(),
+                    "busy": bool(term and term.running),
+                    "cwd": os.readlink(f"/proc/{term.proc.pid}/cwd") if term else str(self.root)}
         if self.journal is not None and op.startswith("restore_"):
             return self.effects.restore_data(self, req)
         if op == "tree":
