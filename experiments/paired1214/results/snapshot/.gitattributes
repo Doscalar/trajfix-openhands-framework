@@ -1,0 +1,3 @@
+raw/** binary linguist-generated=true
+reports/** -text whitespace=cr-at-eol
+file_inventory.json -diff linguist-generated=true
