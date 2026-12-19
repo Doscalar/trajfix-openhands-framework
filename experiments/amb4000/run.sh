@@ -18,16 +18,17 @@ py="$teacher/ohvenv/bin/python"
 student="$PWD/.runtime/qwen3_8b_lora/venv/bin/python"
 evalpy="$here/evaluator/bin/python"
 case "$cmd" in
-  test|plan|status)
-    unset TRAJFIX_TEACHER_API_KEY TRAJFIX_AUDITOR_API_KEY
+  test|plan|status|budget)
+    unset TRAJFIX_TEACHER_API_KEY TRAJFIX_AUDITOR_API_KEY OPENAI_API_KEY
     [[ -x $py ]] || py=python3
     if [[ $cmd == test ]]; then
       "$py" -B "$dir/test_amb.py"
-    if [[ -x "$teacher/ohvenv/bin/python" ]]; then
-      exec "$py" -B experiments/paired1214/test_study.py
-    fi
-    echo "Pure tests passed. The OpenHands integration suite also runs after setup."
-    exit 0
+      "$py" -B "$dir/test_offline_budget.py"
+      if [[ -x "$teacher/ohvenv/bin/python" ]]; then
+        exec "$py" -B experiments/paired1214/test_study.py
+      fi
+      echo "Pure tests passed. The OpenHands integration suite also runs after setup."
+      exit 0
     fi
     exec "$py" -B "$dir/study4000.py" "$cmd" --run "$run" "$@" ;;
 esac

@@ -3,7 +3,7 @@ import csv
 import json
 from collections import Counter, defaultdict
 from statistics import mean
-from plan import (BUDGET_ARMS, EXTRA, LEVELS, MAIN, branches, combinations, eligible, offline,
+from plan import (EXTRA, MAIN, branches, combinations, eligible, offline,
                   route, success)
 from task import digest, read, save, within
 from runner import Guard, load, usage
@@ -47,7 +47,7 @@ def verify_phase(case, p):
 
 
 def verify_branch(case,base,b):
-    prior = None if b["mode"] in ("sample","extend","fresh_fix") else base["trace_sha"]
+    prior = None if b["mode"] in ("sample","extend") else base["trace_sha"]
     last = None
     for p in phases(b):
         if p.get("source_sha")!=prior:
@@ -106,7 +106,7 @@ def generate(out):
         raise ValueError("Training cohort changed")
     guard = Guard(cfg["model"])
     by_id = {m["id"]:m for m in tasks}
-    phase0, blocked, details, pairs, rep, budget, ctx = [],[],[],[],[],[],[]
+    phase0, blocked, details, pairs, rep, ctx = [],[],[],[],[],[]
     slots, pos, loc, failures = {},{}, {},{}
     base_counts = Counter()
     repeat = {x["id"]:x for x in read(out/"repeats.json")} if (out/"repeats.json").exists() else {}
@@ -114,7 +114,7 @@ def generate(out):
     for n,item in by_id.items():
         c = out/"cases"/n
         for p in c.glob("blocked*.json"):
-            if not (c/p.name.replace("blocked","done")).exists():
+            if p.name != "blocked5.json" and not (c/p.name.replace("blocked","done")).exists():
                 blocked.append(dict(id=n,**read(p)))
         if not (c/"initial.json").exists():
             continue
@@ -143,8 +143,6 @@ def generate(out):
             details.append(dict(id=n,slot=slot,start=trial["start"],state=trial["status"],
                 winner=trial["winner"],**trial["usage"],**{p["phase"]+"_step":p.get("error_step")
                 for p in trial["rounds"]},trace=phases(trial)[-1].get("trace") if phases(trial) else None))
-        for f in c.glob("third/*/result.json"):
-            verify_branch(c,b,read(f))
         for f in sorted(c.glob("pairs/*/result.json")):
             slot = f.parent.name
             if slot not in branches("amb",pos[n].get("h1")):
@@ -177,17 +175,6 @@ def generate(out):
                     rep.append(dict(id=n,slot=slot,source=side,rate=mean(int(z["success"]) for z in items),
                                diagnoses=steps,exact_tree_reverts=sum(reversals),editable=len(reversals),
                                **measures(c,source)))
-        if (c/"done5.json").exists():
-            for method in BUDGET_ARMS:
-                for lev in LEVELS:
-                    d = c/"budget"/method/str(lev)
-                    q = read(d/"outcome.json")
-                    for z in d.glob("*/result.json"):
-                        verify_branch(c,b,read(z))
-                    charge = usage(d)["tokens"]+read(d/"budget.json")["locator"]
-                    if (q["spent"]>q["cap"] or (q["status"]!="locator_exceeds_cap" and q["spent"]!=charge)):
-                        raise ValueError("Invalid budget charge")
-                    budget.append(dict(id=n,method=method,level=lev,solved=q["passes"]>0,**q))
         if n in contexts and (c/"done7.json").is_file():
             pair = contexts[n]
             for side in ("T0","T1"):
@@ -200,6 +187,8 @@ def generate(out):
     # Validate the ledger even for unfinished arms. A model substitution invalidates the batch.
     models = Counter()
     for path in (out/"cases").glob("**/private/requests/*.json"):
+        if path.relative_to(out/"cases").parts[1] in ("budget", "third"):
+            continue  # Legacy paid E5 artifacts are not part of the offline study.
         r = read(path)
         guard.validate(r)
         models[r["model"]] += 1
@@ -208,12 +197,11 @@ def generate(out):
     table(rp/"pairs.csv",pairs)
     table(rp/"repeats.csv",rep)
     table(rp/"context.csv",ctx)
-    table(rp/"budget.csv",budget)
     save(rp/"blocked.json",blocked)
-    summarize(out,rp,slots,pos,loc,by_id,failures,base_counts,pairs,budget,rep,ctx,models)
+    summarize(out,rp,slots,pos,loc,by_id,failures,base_counts,pairs,rep,ctx,models)
 
 
-def summarize(out,rp,slots,pos,loc,by_id,failures,base_counts,pairs,budget,rep,ctx,models):
+def summarize(out,rp,slots,pos,loc,by_id,failures,base_counts,pairs,rep,ctx,models):
     from report import compare
     from plan import SEED
     def complete(n,s):
@@ -273,26 +261,10 @@ def summarize(out,rp,slots,pos,loc,by_id,failures,base_counts,pairs,budget,rep,c
                                mean_solved=mean(x["solved"] for x in vals),mean_wins=mean(x["wins"] for x in vals)))
     if sub:
         combos.append(describe("amb",[take(n,"amb") for n in sub]))
-    def clip(n,m,cap):
-        picks = []
-        for slot,br in zip(branches(m,pos[n].get("h1")),take(n,m)):
-            third = out/"cases"/n/"third"/slot/"result.json"
-            if cap==3 and third.is_file():
-                br=read(third)
-            limited = phases(br)[:cap]
-            final = limited[-1] if limited else None
-            ok = bool(final and success(final))
-            picks.append(dict(br,rounds=limited[int(bool(br["first"])):],success=ok,
-                              winner=final["phase"] if ok else None,status=final["state"] if final else br["status"]))
-        return picks
-    bg = sorted(n for n in independent if complete(n,5))
-    for m in BUDGET_ARMS:
-        for cap in (2,3):
-            summaries.append(dict(view=f"E5_max_{cap}",**describe(m,[clip(n,m,cap)for n in bg])))
-        for lev in LEVELS:
-            a=[x for x in budget if x["level"]==lev and x["method"]==m]
-            summaries.append(dict(view=f"E5_tokens_{lev}",method=m,tasks=len(a),solved=sum(x["solved"]for x in a),
-                            tokens=sum(x["spent"]for x in a),wins=sum(x["passes"]for x in a)))
+    import offline_budget
+    audit = offline_budget.existing(out, main)
+    if audit:
+        summaries.extend(audit["summary"])
     paired = [n for n in main if complete(n,4)]
     old = {n:[]for n in paired}
     new = {n:[]for n in paired}
@@ -330,6 +302,7 @@ def summarize(out,rp,slots,pos,loc,by_id,failures,base_counts,pairs,budget,rep,c
     table(rp/"routing.csv",routing)
     table(rp/"combinations.csv",combos)
     summary=dict(initial=base_counts,model_receipts=models,eligible=len(failures),paired=counts,comparisons=comparisons,
-                 stage_complete={str(i):(out/f"stage{i}.json").exists() for i in range(8)})
+                 e5=audit["version"] if audit else None,
+                 stage_complete={str(i):bool(audit and audit["complete"]) if i==5 else (out/f"stage{i}.json").exists() for i in range(8)})
     save(rp/"summary.json",summary)
     print("Verified",len(slots),"main cases,",len(paired),"complete paired tasks,",len(sub),"ablations.",rp)

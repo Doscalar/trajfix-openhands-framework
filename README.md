@@ -2,12 +2,15 @@
 
 **给执行 Agent**　从 [4000 题运行手册](experiments/amb4000/README.md) 开始。当前批次执行 0–8、11、12，跳过 9 和 10。题单、候补、数据版本和校验和在 [external4000_v1](experiments/amb4000/external4000_v1)。本次统一用 1214 教师，4000 题全部重新首跑。h ≤ 3 使用 HHH，h > 3 使用 HJK。
 
+**实验 5 已改为纯离线分析**。沿用原批次的 `AMB_RUN`，运行 `bash experiments/amb4000/run.sh budget` 即可从实验 1 和 2 的已存记录生成 Token、费用和提交次数曲线。无需 API、容器或 GPU。详见[预算截断与旧版续跑说明](experiments/amb4000/README.md#offline-e5)。
+
 ```bash
 bash experiments/amb4000/run.sh plan
 bash experiments/amb4000/run.sh setup
 bash experiments/amb4000/run.sh sources
-# 按手册在执行机配置 API、GPU 和运行号后，以下命令会产生费用并训练学生。
-bash experiments/amb4000/run.sh all
+# 按手册配置运行号和 API。只跑 0–8 时执行以下两行，其他采集阶段会产生费用。
+bash experiments/amb4000/run.sh prepare
+bash experiments/amb4000/run.sh run --through 8
 ```
 
 第一次准备请预留足够的镜像缓存和训练空间。已有配对实验原始结果的 PR 是历史快照，不能作为本批成绩。

@@ -1,10 +1,9 @@
 """Physical trials. Nothing in this module selects a branch by its score."""
-import json
 import os
 from collections import Counter
 from contextlib import contextmanager
 
-from plan import BUDGET_ARMS, EXTRA, LEVELS, branches, eligible, success
+from plan import EXTRA, SLOTS, branches, eligible, positions, success
 from task import read, save
 from inputs import freeze
 
@@ -39,13 +38,9 @@ def usage(path):
     return dict(total)
 
 
-class Exhausted(RuntimeError):
-    pass
-
-
 class Guard:
-    def __init__(self, cfg, cap=None, spent=0):
-        self.cfg, self.cap, self.spent = cfg, cap, spent
+    def __init__(self, cfg):
+        self.cfg = cfg
 
     def validate(self, rec):
         if rec["requested"] != self.cfg["requested"] or rec["model"] != self.cfg["expected"]:
@@ -53,18 +48,10 @@ class Guard:
         tokens(rec)
 
     def before(self, history, tools):
-        if self.cap is None:
-            return
-        # Conservative byte reservation for the prompt, native-tool envelope and full output.
-        size = len(json.dumps([history,tools], ensure_ascii=False).encode())
-        if self.spent + size + 128*len(history) + 4096 + 32768 > self.cap:
-            raise Exhausted("Insufficient budget for another complete request")
+        pass
 
     def after(self, rec):
         self.validate(rec)
-        self.spent += tokens(rec)
-        if self.cap is not None and self.spent > self.cap:
-            raise RuntimeError("Provider usage exceeded reservation; invalidate this cell")
 
 
 @contextmanager
@@ -83,23 +70,23 @@ def recorded(path, fn):
     return read(path)
 
 
-def branch(engine, folder, base, mode, start=None, *, first=None, prior=(), rounds=2):
-    """Reuse a fresh submission in E2, or append fix3 in E5 without replaying paid samples."""
-    spec = dict(base=base["trace_sha"], mode=mode, start=start, rounds=rounds,
-                first=first and first["trace_sha"], previous=[q.get("trace_sha") for q in prior])
+def branch(engine, folder, base, mode, start=None, *, first=None):
+    """Reuse the fresh submission in E2. Keep the original trial identity on resume."""
+    spec = dict(base=base["trace_sha"], mode=mode, start=start, rounds=2,
+                first=first and first["trace_sha"], previous=[])
     freeze(folder/"branch.json", spec)
     result = folder/"result.json"
     if result.exists():
         return read(result)
-    if first is None and mode in ("sample","fresh_fix","fork") and (mode!="fork" or start is not None):
+    if first is None and mode in ("sample","fork") and (mode!="fork" or start is not None):
         first = recorded(folder/"auto"/"phase.json",
                          lambda: engine.rollout(folder/"auto", base if start else None, start))
-    passes = list(prior)
+    passes = []
     if mode == "fork" and first is None:
         state, won = "no_anchor", None
     else:
-        current = passes[-1] if passes else first or base
-        while mode != "sample" and eligible(current) and len(passes) < rounds:
+        current = first or base
+        while mode != "sample" and eligible(current) and len(passes) < 2:
             if passes and current["state"] != "failed":
                 break
             d = folder/("fix"+str(len(passes)+1))
@@ -130,6 +117,8 @@ def trial(engine, case, base, slot, pos):
 
 
 def trials(engine, case, base, stage, cfg, item, repeat=None):
+    if stage == 5:
+        raise ValueError("E5 is offline. Use run.sh budget.")
     if stage == 1:
         from engine import locate
         anchors = locate(engine.task,engine.trace(base),case/"locator")
@@ -153,14 +142,6 @@ def trials(engine, case, base, stage, cfg, item, repeat=None):
                 d = case/"pairs"/slot
                 freeze(d/"pair.json",dict(t0=base["trace_sha"], t1=auto["trace_sha"], slot=slot))
                 branch(engine,d,base,"direct")
-    elif stage == 5:
-        for original in branches("trajfix"):
-            b = load(case,original)
-            if len(b["rounds"]) == 2 and eligible(b["rounds"][-1]):
-                branch(engine,case/"third"/original,base,"direct",prior=b["rounds"],rounds=3)
-        for method in BUDGET_ARMS:
-            for level in LEVELS:
-                capped(engine,case,base,method,pos,cfg,level)
     elif stage == 6:
         slot = repeat["slot"]
         first = load(case,slot)["first"]
@@ -172,38 +153,3 @@ def trials(engine, case, base, stage, cfg, item, repeat=None):
                 branch(engine,case/"repeats"/slot/side/str(i),origin,"direct")
     else:
         raise ValueError(stage)
-
-
-def capped(engine, case, base, method, pos, cfg, level):
-    d = case/"budget"/method/str(level)
-    limit = cfg["budget"]*level//100
-    locator = usage(case/"locator")["tokens"] if method in ("hhh","hjk","amb") else 0
-    freeze(d/"budget.json",dict(cap=limit,locator=locator))
-    if (d/"outcome.json").is_file():
-        return
-    guard = Guard(cfg["model"],limit,locator+usage(d)["tokens"])
-    if guard.spent > limit:
-        if locator <= limit:
-            raise RuntimeError("Invalid budget ledger")
-        save(d/"outcome.json",dict(cap=limit,spent=0,completed=0,passes=0,status="locator_exceeds_cap"))
-        return
-    starts = [pos.get(k) for k in branches(method,pos.get("h1"))]
-    mode = "direct" if method=="trajfix" else "fresh_fix" if method=="restart_fix" else "fork"
-    done = passed = 0
-    with governed(guard):
-        try:
-            if mode=="fork" and not pos:
-                raise Exhausted()
-            while True:
-                start = starts[done%3]
-                trial_dir = d/str(done+1)
-                # New fresh draws and subsequent repairs share this cap.
-                data = branch(engine,trial_dir,base,"fork" if mode=="fork" else mode,start)
-                if not data["usage"]["calls"]:
-                    raise RuntimeError("No budget progress")
-                done += 1
-                passed += int(data["success"])
-        except Exhausted:
-            pass
-    freeze(d/"outcome.json",dict(cap=limit, spent=guard.spent, completed=done, passes=passed,
-                                status="capped" if pos or mode!="fork" else "no_anchor"))

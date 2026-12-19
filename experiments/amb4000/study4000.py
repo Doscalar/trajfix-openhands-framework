@@ -3,7 +3,6 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import os
-import statistics
 
 from plan import (EXPERIMENTS, HERE, ROOT, SEED, THRESHOLD, branches, eligible, repeat_sample,
                   route, seed_for, select)
@@ -21,7 +20,8 @@ def plan():
     print("Initial rollouts",len(rows),dict(Counter(r["cohort"] for r in rows)))
     print("New issues in unseen repositories",sum(r["github_id"] not in dev for r in rows))
     print("F = submitted, officially failed T0. E1 uses 11F physical branches.")
-    print("E3/5/8 up to 240 new issues. E6 up to 120. E7 up to 60. E11/12 Qwen3-8B.")
+    print("E3/8 up to 240 new issues. E5 uses all matched E1/E2 failures offline, with zero calls.")
+    print("E6 up to 120. E7 up to 60. E11/12 Qwen3-8B.")
     print("No inference or training.")
 
 
@@ -125,6 +125,23 @@ def prepare(out, workers):
     members(out)
 
 
+def bind_protocol(out, config):
+    """Allow only the published d8e60e7 E5 migration. Never rewrite a collection protocol."""
+    path = out/"protocol.json"
+    prior = read(path) if path.is_file() else None
+    if prior is None or prior == config:
+        freeze(path, config)
+        return
+    old, new = prior["code"],config["code"]
+    allowed = {"experiments/amb4000/"+f for f in
+               ("analysis.py","runner.py","study4000.py","run.sh","offline_budget.py")}
+    changes = {k for k in old.keys() | new.keys() if old.get(k)!=new.get(k)}
+    if (digest(old)!="348a8418399d870e6c2a1d88f2d05dc617d53950f318241121e5fb0b8d4f1119"
+            or not changes<=allowed or {**prior,"code":new}!=config):
+        raise ValueError("Frozen protocol differs beyond E5. Choose a fresh run ID.")
+    freeze(out/"protocol.offline5.json",config)
+
+
 def lock_protocol(out, data):
     from cli import protocol
     model = runner.model_config()
@@ -135,7 +152,7 @@ def lock_protocol(out, data):
                   experiments=list(EXPERIMENTS), threshold=THRESHOLD, seed=SEED, sample=240,
                   repeats=5,context_pairs=60,code=fingerprints,
                   gateway_hash=digest(os.environ["TRAJFIX_TEACHER_BASE_URL"]))
-    freeze(out/"protocol.json",config)
+    bind_protocol(out,config)
     return config
 
 
@@ -252,21 +269,9 @@ def run(out, args):
     perform(4,ready)
     if stop(4):
         return
-    # Freeze the budget before observing any E5 outcomes. Do not calibrate on new tasks.
-    dev = [sum(runner.load(out/"cases"/i["id"],slot)["usage"]["tokens"]
-               for slot in branches("trajfix")) for i in ready if i["cohort"]=="retained_400"]
-    if not dev and not args.budget and not (out/"calibration.json").is_file() and subset:
-        raise ValueError("No development failures. Set --budget to a predeclared token budget.")
-    calibration = out/"calibration.json"
-    if calibration.exists():
-        budget = read(calibration)["budget"]
-        if args.budget and args.budget!=budget:
-            raise ValueError("Budget already frozen")
-    else:
-        budget = args.budget or (int(statistics.median(dev)) if dev else 0)
-        freeze(calibration,dict(budget=budget,source="explicit" if args.budget else "dev-median"))
-    cfg["budget"] = budget
-    perform(5,subset)
+    # Never pass E5 to the teacher, image loader, or worker pool.
+    import offline_budget
+    offline_budget.run(out,args.budget,args.fee_budget,args.prices)
     if stop(5):
         return
     matches = [p for i in subset if finished(i,4) for p in pairs_for(out,i)]
@@ -306,28 +311,46 @@ def run(out, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command",choices=("plan","prepare","run","status","report","export","all"))
+    parser.add_argument("command",choices=("plan","prepare","run","status","budget","report","export","all"))
     parser.add_argument("--run",type=identifier,default="amb4000-v1")
     parser.add_argument("--workers",type=int,default=2)
-    parser.add_argument("--budget",type=int)
+    parser.add_argument("--budget",type=int,help="E5 reference tokens per task")
+    parser.add_argument("--fee-budget",help="E5 reference fee in CNY per task")
+    parser.add_argument("--prices",nargs=3,metavar=("HIT","MISS","OUT"),help="CNY per million tokens")
     parser.add_argument("--through",type=int,choices=range(9),default=8)
     args = parser.parse_args()
     if args.workers<1 or (args.budget is not None and args.budget<1):
         parser.error("workers and budget must be positive")
     if args.command=="plan":
         return plan()
-    import fcntl
     os.umask(0o077)
     out = ROOT/"results"/"amb4000"/args.run
     if args.command=="status":
         for stage in range(8):
+            if stage==5:
+                path=out/"stage5-offline.json"
+                entry=read(path) if path.is_file() else {}
+                print("5 offline", "complete" if entry.get("complete") else "pending/partial",len(entry.get("tasks",[])))
+                continue
             print(stage,"complete" if (out/f"stage{stage}.json").is_file() else "partial",
                   len(list(out.glob(f"cases/*/done{stage}.json"))))
         return
+    if args.command=="budget" and not (out/"cohort.json").is_file():
+        parser.error("budget requires an existing AMB_RUN with E1/E2 results")
     out.mkdir(exist_ok=True,parents=True)
-    cohort.CACHE.mkdir(exist_ok=True,parents=True)
-    with (out/"lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    with (out/"lock").open("a+b") as lock:
+        if os.name=="nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if args.command=="budget":
+            import offline_budget
+            offline_budget.run(out,args.budget,args.fee_budget,args.prices)
+            return
+        cohort.CACHE.mkdir(exist_ok=True,parents=True)
         if args.command in ("prepare","all"):
             prepare(out,args.workers)
         if args.command in ("run","all"):

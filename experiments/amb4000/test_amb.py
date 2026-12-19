@@ -78,11 +78,9 @@ class Suite(unittest.TestCase):
             p=plan.positions({a:{"step":k}for a in "hjk"},"n")
             self.assertTrue(all(v>=2 for v in p.values()))
             self.assertTrue(all(p[j]==k for j in plan.SLOTS))
-        g=runner.Guard(dict(requested="a",expected="1214"),cap=50000)
+        g=runner.Guard(dict(requested="a",expected="1214"))
         g.before([],[])
         g.after(dict(requested="a",model="1214",usage={"total_tokens":20000}))
-        with self.assertRaises(runner.Exhausted):
-            g.before([],[])
         with self.assertRaises(RuntimeError):
             g.validate(dict(requested="a",model="1017"))
 
@@ -147,38 +145,6 @@ class Suite(unittest.TestCase):
         self.assertEqual(len(groups["12E3"]),2100)
         self.assertEqual(sum(x[3] for x in groups["12E3"]),50)
         self.assertEqual(len(groups["11G"]),len(groups["11H"]))
-
-    def test_budget_stops_and_restarts(self):
-        from contextlib import contextmanager
-        active=[]
-        @contextmanager
-        def guard(g):
-            active.append(g)
-            try:
-                yield
-            finally:
-                active.pop()
-        class Metered(Script):
-            def record(self,*args,**kw):
-                if active:
-                    g=active[-1]
-                    if g.spent+10>g.cap:
-                        raise runner.Exhausted()
-                    g.spent+=10
-                return super().record(*args,**kw)
-        with tempfile.TemporaryDirectory()as td, patch.object(runner,"governed",guard):
-            case=Path(td)
-            e=Metered(case)
-            b=e.record(case/"base",None,False)
-            pos=plan.positions({a:{"step":i}for i,a in enumerate("hjk",2)},"n")
-            for m in plan.BUDGET_ARMS:
-                for _ in range(2):
-                    runner.capped(e,case,b,m,pos,{"budget":40,"model":{}},100)
-                entry=read(case/"budget"/m/"100/outcome.json")
-                self.assertEqual(entry["spent"],40)
-                self.assertGreater(entry["completed"],0)
-                self.assertEqual(runner.usage(case/"budget"/m/"100")["tokens"],40)
-            self.assertEqual(e.actions,21)
 
     def test_context_matching_rejects_temporary_state_drift(self):
         import types
