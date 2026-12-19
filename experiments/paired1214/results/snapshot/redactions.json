@@ -1,0 +1,10 @@
+{
+  "credential_redactions": [],
+  "omitted_special_files": [],
+  "excluded_categories": [
+    "credential files",
+    "agent handoff notes",
+    "transient locks and process IDs",
+    "regenerable OCI/runtime caches"
+  ]
+}

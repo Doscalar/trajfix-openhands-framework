@@ -1,0 +1,7 @@
+﻿experiment,method,issues,solved,solved_rate,branches,successes,branch_rate,auto_entered,auto_passed,auto_rate,fix1_entered,fix1_passed,fix1_rate,fix2_entered,fix2_passed,fix2_rate,format_limit,step_limit,no_anchor,no_admissible_step,invalid_diagnosis
+1,resample,42,20,0.47619,126,41,0.325397,126,41,0.325397,0,0,,0,0,,0,0,0,0,0
+1,trajfix,42,24,0.571429,126,54,0.428571,0,0,,126,38,0.301587,73,16,0.219178,0,0,0,21,0
+1,hjk,42,31,0.738095,126,67,0.531746,126,22,0.174603,104,34,0.326923,59,11,0.186441,1,0,0,15,0
+3,auto_only,41,16,0.390244,123,22,0.178862,123,22,0.178862,0,0,,0,0,,0,0,0,0,0
+3,repair_T0,41,26,0.634146,123,57,0.463415,123,22,0.178862,101,21,0.207921,69,14,0.202899,0,0,0,16,0
+3,repair_T1,41,31,0.756098,123,67,0.544715,123,22,0.178862,101,34,0.336634,56,11,0.196429,1,0,0,14,0
