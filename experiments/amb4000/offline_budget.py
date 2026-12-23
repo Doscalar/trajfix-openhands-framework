@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 from typing import NamedTuple
 
-from plan import BUDGET_ARMS, LEVELS, branches, eligible, success
+from legacy_plan import BUDGET_ARMS, LEVELS, branches, eligible, success
 from task import digest, identifier, read, save
 from runner import Guard, load
 
@@ -308,6 +308,8 @@ def curves(summary):
 def run(out, token_base=None, fee_base=None, rate_args=None):
     from analysis import table
     protocol = read(out/"protocol.json")
+    if "e1" in protocol or (out/"protocol.e1.json").exists():
+        raise ValueError("Historical E5 needs 11-branch E1/E2. Five-branch costs are in report/phases.csv.")
     accepted = read(out/"accepted.json")
     if digest(accepted)!=protocol["accepted"]:
         raise ValueError("Training cohort changed")

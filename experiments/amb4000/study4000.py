@@ -1,11 +1,12 @@
-"""Linux study driver. Only run/all permit teacher inference."""
+"""Linux study driver. Use e1 to continue only existing E0 failures."""
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import os
+import sys
 
-from plan import (EXPERIMENTS, HERE, ROOT, SEED, THRESHOLD, branches, eligible, repeat_sample,
-                  route, seed_for, select)
+from plan import E1, EXPERIMENTS, HERE, ROOT, SEED, eligible, seed_for, select
+import legacy_plan
 from task import digest, identifier, read, save
 from inputs import freeze
 import cohort
@@ -16,12 +17,13 @@ import runner
 def plan():
     rows, _ = cohort.roster()
     dev = {r["github_id"] for r in rows[:400]}
-    print("Experiments", EXPERIMENTS, "threshold", THRESHOLD, "seed", SEED)
+    print("Experiments", EXPERIMENTS, "seed", SEED)
     print("Initial rollouts",len(rows),dict(Counter(r["cohort"] for r in rows)))
     print("New issues in unseen repositories",sum(r["github_id"] not in dev for r in rows))
-    print("F = submitted, officially failed T0. E1 uses 11F physical branches.")
-    print("E3/8 up to 240 new issues. E5 uses all matched E1/E2 failures offline, with zero calls.")
-    print("E6 up to 120. E7 up to 60. E11/12 Qwen3-8B.")
+    print("F = submitted, officially failed T0, including regression-only failures.")
+    print("E1: 5F branches. TrajFix-A (trajfix1) x 4 progressive repairs.")
+    print("h1, h2, j1, j2: one autonomous rollout + up to 2 repairs each.")
+    print("Record k only. No routing or cross-branch early stop. At most 16 submissions per failure.")
     print("No inference or training.")
 
 
@@ -125,12 +127,54 @@ def prepare(out, workers):
     members(out)
 
 
+# Digest of the full 'code' map written by the two published AMB drivers.
+E0_RELEASES = {
+    "348a8418399d870e6c2a1d88f2d05dc617d53950f318241121e5fb0b8d4f1119",  # d8e60e7
+    "85e4ea97d36451e3370f320abdfc783fb5aef3aace75442560393248947df8a3",  # 07b7abd
+}
+E1_CHANGES = {"experiments/amb4000/" + f for f in (
+    "plan.py", "legacy_plan.py", "runner.py", "study4000.py", "analysis.py",
+    "five_report.py", "run.sh", "offline_budget.py", "student.py",
+)}
+
+
+def ensure_unstarted(out):
+    # Never reinterpret three-draw results, partial calls or completion markers.
+    if (out/"stage1.json").exists() or (out/"blocked1.json").exists() or any(
+            next((out/"cases").glob("*/" + name), None) is not None
+            for name in ("done1.json", "blocked1.json", "trials", "locator", "positions.json")):
+        raise ValueError("Existing E1 artifacts from a different plan. Keep this run intact.")
+
+
+def check_previous(prior, config):
+    """An E0 upgrade may change only the E1 design and its software."""
+    old, new = prior["code"], config["code"]
+    changed = {p for p in old.keys() | new.keys() if old.get(p) != new.get(p)}
+    expected = {k: v for k, v in config.items() if k not in ("code", "experiments", "e1")}
+    expected.update(code=old, experiments=list(legacy_plan.EXPERIMENTS),
+                    threshold=legacy_plan.THRESHOLD, sample=240, repeats=5, context_pairs=60)
+    if digest(old) not in E0_RELEASES or not changed <= E1_CHANGES or prior != expected:
+        raise ValueError("Incompatible E0 protocol, inputs, model, endpoint or code")
+
+
 def bind_protocol(out, config):
-    """Allow only the published d8e60e7 E5 migration. Never rewrite a collection protocol."""
+    """Keep protocol.json immutable. Pin a versioned E1 when continuing an older E0."""
     path = out/"protocol.json"
     prior = read(path) if path.is_file() else None
     if prior is None or prior == config:
+        if prior is None and "e1" in config:
+            ensure_unstarted(out)
         freeze(path, config)
+        return
+    if "e1" in config:
+        check_previous(prior, config)
+        migrated = out/"protocol.offline5.json"
+        if migrated.exists():
+            check_previous(read(migrated), config)
+        target = out/"protocol.e1.json"
+        if not target.exists():
+            ensure_unstarted(out)
+        freeze(target, config)
         return
     old, new = prior["code"],config["code"]
     allowed = {"experiments/amb4000/"+f for f in
@@ -142,17 +186,22 @@ def bind_protocol(out, config):
     freeze(out/"protocol.offline5.json",config)
 
 
-def lock_protocol(out, data):
+def lock_protocol(out, data, *, legacy=False):
     from cli import protocol
     model = runner.model_config()
     anchor = HERE.parent/"paired1214"
     fingerprints = {p.relative_to(ROOT).as_posix():cohort.sha(p.read_bytes()) for d in (HERE,anchor)
                     for p in sorted(d.iterdir()) if p.suffix in (".txt",".py",".sh") and not p.name.startswith("test")}
     config = dict(teacher=protocol(), model=model, selection=cohort.SEAL, accepted=digest(data),
-                  experiments=list(EXPERIMENTS), threshold=THRESHOLD, seed=SEED, sample=240,
-                  repeats=5,context_pairs=60,code=fingerprints,
+                  experiments=list(EXPERIMENTS), e1=E1, seed=SEED, code=fingerprints,
                   gateway_hash=digest(os.environ["TRAJFIX_TEACHER_BASE_URL"]))
-    bind_protocol(out,config)
+    if legacy:
+        previous = read(out/"protocol.json")
+        check_previous(previous, config)
+        freeze(out/"protocol.legacy-continuation.json", {
+            **previous, "code": fingerprints, "original": digest(previous)})
+        return previous
+    bind_protocol(out, config)
     return config
 
 
@@ -173,18 +222,41 @@ def pairs_for(out, item):
     point = read(case/"positions.json").get("h1")
     if not point:
         return []
-    return [dict(id=item["id"],slot=slot,route=route(point)) for slot in branches("amb",point)
+    return [dict(id=item["id"],slot=slot,route=legacy_plan.route(point)) for slot in legacy_plan.branches("amb",point)
             if eligible(runner.load(case,slot)["first"])]
 
 
+def require_completed_e0(out, data):
+    ids = [r["id"] for r in data]
+    if not (out/"stage0.json").is_file() or read(out/"stage0.json")["tasks"] != ids:
+        raise ValueError("E0 is incomplete. Finish run --through 0 using the same AMB_RUN.")
+    if not (out/"protocol.json").is_file():
+        raise ValueError("Missing E0 protocol")
+    for n in ids:
+        case = out/"cases"/n
+        if not (case/"done0.json").is_file() or not (case/"initial.json").is_file():
+            raise ValueError("Incomplete E0 checkpoint: "+n)
+
+
+def require_legacy_e1(out):
+    if ((out/"protocol.e1.json").exists() or not (out/"stage1.json").is_file()
+            or not (out/"protocol.json").is_file() or "e1" in read(out/"protocol.json")):
+        raise ValueError("This command needs the historical 11-branch E1. Use run.sh e1 for five branches.")
+
+
 def run(out, args):
-    from engine import Engine
-    from worker_mounts import package_paths
-    import paper_repair
     if not all(os.environ.get("TRAJFIX_TEACHER_"+k) for k in ("BASE_URL","API_KEY")):
         raise ValueError("Set TRAJFIX_TEACHER_BASE_URL and TRAJFIX_TEACHER_API_KEY locally")
     data = members(out)
-    cfg = lock_protocol(out,data)
+    legacy = args.through > 1
+    if args.command == "e1" or legacy:
+        require_completed_e0(out, data)
+    if legacy:
+        require_legacy_e1(out)
+    from engine import Engine
+    from worker_mounts import package_paths
+    import paper_repair
+    cfg = lock_protocol(out, data, legacy=legacy)
     package_paths("actor")
     package_paths("verify")
     index = {r["id"]:r for r in data}
@@ -245,21 +317,27 @@ def run(out, args):
         return (out/"cases"/item["id"]/f"done{s}.json").exists()
     def stop(s):
         return args.through==s
-    group(0,data,lambda eng,c,i:runner.recorded(c/"initial.json",eng.initial))
+    if args.command == "run" and not legacy:
+        group(0,data,lambda eng,c,i:runner.recorded(c/"initial.json",eng.initial))
     if not (out/"stage0.json").exists():
         raise RuntimeError("Initial population incomplete")
     failed = [i for i in data if eligible(base(out/"cases"/i["id"]))]
-    sub = select(failed)
+    sub = select(failed)  # Keep the existing E0 cohort seal. E1 always uses every failure.
     freeze(out/"cohort.json",dict(failed=[x["id"] for x in failed],subset=sub))
     if stop(0):
         return
     def perform(stage, items, **kw):
         group(stage,items,lambda eng,c,i:runner.trials(eng,c,base(c),stage,cfg,i,**kw))
-    perform(1,failed)
-    ready = [i for i in failed if finished(i,1)]
-    subset = [index[n] for n in sub if finished(index[n],1)]
     if stop(1):
+        from five_report import verify_inputs
+        verify_inputs(out, data, cfg)
+        perform(1,failed)
         return
+    # Only a previously completed legacy E1 can supply the old downstream arms.
+    if read(out/"stage1.json")["tasks"] != [i["id"] for i in failed] or not all(finished(i,1) for i in failed):
+        raise ValueError("Incomplete legacy E1")
+    ready = failed
+    subset = [index[n] for n in sub if finished(index[n],1)]
     perform(2,ready)
     if stop(2):
         return
@@ -276,7 +354,7 @@ def run(out, args):
         return
     matches = [p for i in subset if finished(i,4) for p in pairs_for(out,i)]
     if not (out/"repeats.json").exists():
-        freeze(out/"repeats.json",repeat_sample(matches))
+        freeze(out/"repeats.json",legacy_plan.repeat_sample(matches))
     repeat = {p["id"]:p for p in read(out/"repeats.json")}
     group(6,[index[n] for n in repeat],lambda eng,c,i:runner.trials(
         eng,c,base(c),6,cfg,i,repeat[i["id"]]))
@@ -311,14 +389,18 @@ def run(out, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command",choices=("plan","prepare","run","status","budget","report","export","all"))
+    parser.add_argument("command",choices=("plan","prepare","run","e1","status","budget","report","export","all"))
     parser.add_argument("--run",type=identifier,default="amb4000-v1")
     parser.add_argument("--workers",type=int,default=2)
     parser.add_argument("--budget",type=int,help="E5 reference tokens per task")
     parser.add_argument("--fee-budget",help="E5 reference fee in CNY per task")
     parser.add_argument("--prices",nargs=3,metavar=("HIT","MISS","OUT"),help="CNY per million tokens")
-    parser.add_argument("--through",type=int,choices=range(9),default=8)
+    parser.add_argument("--through",type=int,choices=range(9),default=None)
     args = parser.parse_args()
+    if args.command == "e1" and args.through not in (None, 1):
+        parser.error("e1 only collects experiment 1")
+    if args.through is None:
+        args.through = 8 if args.command in ("all","export") else 1
     if args.workers<1 or (args.budget is not None and args.budget<1):
         parser.error("workers and budget must be positive")
     if args.command=="plan":
@@ -326,7 +408,9 @@ def main():
     os.umask(0o077)
     out = ROOT/"results"/"amb4000"/args.run
     if args.command=="status":
-        for stage in range(8):
+        historical = ((out/"stage1.json").is_file() and not (out/"protocol.e1.json").exists()
+                      and (out/"protocol.json").is_file() and "e1" not in read(out/"protocol.json"))
+        for stage in range(8 if historical else 2):
             if stage==5:
                 path=out/"stage5-offline.json"
                 entry=read(path) if path.is_file() else {}
@@ -335,6 +419,10 @@ def main():
             print(stage,"complete" if (out/f"stage{stage}.json").is_file() else "partial",
                   len(list(out.glob(f"cases/*/done{stage}.json"))))
         return
+    if args.command=="e1" and not (out/"stage0.json").is_file():
+        parser.error("e1 requires a completed E0 in the same AMB_RUN; it never starts E0")
+    if args.command in ("all", "export") or (args.command=="run" and args.through>1):
+        require_legacy_e1(out)
     if args.command=="budget" and not (out/"cohort.json").is_file():
         parser.error("budget requires an existing AMB_RUN with E1/E2 results")
     out.mkdir(exist_ok=True,parents=True)
@@ -353,9 +441,9 @@ def main():
         cohort.CACHE.mkdir(exist_ok=True,parents=True)
         if args.command in ("prepare","all"):
             prepare(out,args.workers)
-        if args.command in ("run","all"):
+        if args.command in ("run","e1","all"):
             run(out,args)
-        if args.command in ("report","run","all","export"):
+        if args.command in ("report","run","e1","all","export"):
             from analysis import generate
             generate(out)
         if args.command in ("export","all") and args.through==8:

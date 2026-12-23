@@ -20,10 +20,15 @@ evalpy="$here/evaluator/bin/python"
 case "$cmd" in
   test|plan|status|budget)
     unset TRAJFIX_TEACHER_API_KEY TRAJFIX_AUDITOR_API_KEY OPENAI_API_KEY
-    [[ -x $py ]] || py=python3
+    if [[ ! -x $py ]]; then
+      py=python3
+      # Some Git Bash installations only have a Windows Store shim for python3.
+      "$py" --version >/dev/null 2>&1 || py=python
+    fi
     if [[ $cmd == test ]]; then
       "$py" -B "$dir/test_amb.py"
       "$py" -B "$dir/test_offline_budget.py"
+      "$py" -B "$dir/test_five.py"
       if [[ -x "$teacher/ohvenv/bin/python" ]]; then
         exec "$py" -B experiments/paired1214/test_study.py
       fi
@@ -60,14 +65,17 @@ case "$cmd" in
   prepare|report|export)
     clear_teacher
     exec "$py" -B -u "$dir/study4000.py" "$cmd" --run "$run" --workers "$workers" "$@" ;;
-  run)
-    exec "$py" -B -u "$dir/study4000.py" run --run "$run" --workers "$workers" "$@" ;;
+  run|e1)
+    exec "$py" -B -u "$dir/study4000.py" "$cmd" --run "$run" --workers "$workers" "$@" ;;
   all)
+    [[ -f results/amb4000/"$run"/stage1.json && ! -f results/amb4000/"$run"/protocol.e1.json ]] || {
+      echo "all requires a historical 11-branch E1. Use run.sh e1 for five branches." >&2
+      exit 2
+    }
     (( $# == 0 )) || { echo "Use run for selected stages" >&2; exit 2; }
     : "${TRAJFIX_TEACHER_BASE_URL:?missing local teacher endpoint}"
     : "${TRAJFIX_TEACHER_API_KEY:?missing local teacher credential}"
-    bash "$dir/run.sh" prepare
-    bash "$dir/run.sh" run
+    bash "$dir/run.sh" run --through 8
     clear_teacher
     bash "$dir/run.sh" export
     [[ -x $student && -x $evalpy && -f data/qwen3_downstream_v1/pro.parquet ]] || bash "$dir/run.sh" setup-student

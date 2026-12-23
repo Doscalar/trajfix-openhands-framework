@@ -3,7 +3,7 @@ import csv
 import json
 from collections import Counter, defaultdict
 from statistics import mean
-from plan import (EXTRA, MAIN, branches, combinations, eligible, offline,
+from legacy_plan import (EXTRA, MAIN, branches, combinations, eligible, offline,
                   route, success)
 from task import digest, read, save, within
 from runner import Guard, load, usage
@@ -98,9 +98,12 @@ def measures(case,rec):
 
 
 def generate(out):
+    cfg = read(out/"protocol.json")
+    if "e1" in cfg or (out/"protocol.e1.json").exists():
+        from five_report import generate_five
+        return generate_five(out)
     rp = out/"report"
     rp.mkdir(exist_ok=True)
-    cfg = read(out/"protocol.json")
     tasks = read(out/"accepted.json")
     if digest(tasks)!=cfg["accepted"]:
         raise ValueError("Training cohort changed")

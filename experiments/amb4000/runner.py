@@ -3,7 +3,7 @@ import os
 from collections import Counter
 from contextlib import contextmanager
 
-from plan import EXTRA, SLOTS, branches, eligible, positions, success
+from plan import DIRECT, ROUNDS, eligible, positions, success
 from task import read, save
 from inputs import freeze
 
@@ -70,10 +70,14 @@ def recorded(path, fn):
     return read(path)
 
 
-def branch(engine, folder, base, mode, start=None, *, first=None):
-    """Reuse the fresh submission in E2. Keep the original trial identity on resume."""
-    spec = dict(base=base["trace_sha"], mode=mode, start=start, rounds=2,
+def branch_spec(base, mode, start, rounds, first=None):
+    return dict(base=base["trace_sha"], mode=mode, start=start, rounds=rounds,
                 first=first and first["trace_sha"], previous=[])
+
+
+def branch(engine, folder, base, mode, start=None, *, first=None, rounds=2):
+    """Only the designated direct branch has a four-round budget."""
+    spec = branch_spec(base, mode, start, rounds, first)
     freeze(folder/"branch.json", spec)
     result = folder/"result.json"
     if result.exists():
@@ -86,7 +90,7 @@ def branch(engine, folder, base, mode, start=None, *, first=None):
         state, won = "no_anchor", None
     else:
         current = first or base
-        while mode != "sample" and eligible(current) and len(passes) < 2:
+        while mode != "sample" and eligible(current) and len(passes) < rounds:
             if passes and current["state"] != "failed":
                 break
             d = folder/("fix"+str(len(passes)+1))
@@ -106,6 +110,12 @@ def load(case, slot):
 
 def trial(engine, case, base, slot, pos):
     folder = case/"trials"/slot
+    mode = "direct" if slot == DIRECT else "fork"
+    return branch(engine, folder, base, mode, pos.get(slot), rounds=ROUNDS[slot])
+
+
+def legacy_trial(engine, case, base, slot, pos):
+    folder = case/"trials"/slot
     if slot.startswith("trajfix"):
         return branch(engine, folder, base, "direct")
     if slot.startswith("resample"):
@@ -120,21 +130,33 @@ def trials(engine, case, base, stage, cfg, item, repeat=None):
     if stage == 5:
         raise ValueError("E5 is offline. Use run.sh budget.")
     if stage == 1:
+        if not eligible(base):
+            raise ValueError("E1 requires a submitted, officially failed T0")
         from engine import locate
         anchors = locate(engine.task,engine.trace(base),case/"locator")
         pos = positions(anchors,item["id"])
         freeze(case/"positions.json",pos)
-        for slot in (*branches("resample"),*branches("trajfix"),*SLOTS):
-            trial(engine,case,base,slot,pos)
+        # A replay mismatch should not prevent other independent branches running.
+        from paper_repair import PrefixMismatch
+        blocked = {}
+        for slot in ROUNDS:
+            try:
+                trial(engine, case, base, slot, pos)
+            except PrefixMismatch as exc:
+                blocked[slot] = exc.detail
+                save(case/"trials"/slot/"blocked.json", exc.detail)
+        if blocked:
+            raise PrefixMismatch({"reason": "blocked_branches", "branches": blocked})
         return
+    from legacy_plan import branches, EXTRA
     pos = read(case/"positions.json")
     if stage == 2:
         for slot in branches("restart_fix"):
-            trial(engine,case,base,slot,pos)
+            legacy_trial(engine,case,base,slot,pos)
     elif stage == 3:
         for method in EXTRA:
             for slot in branches(method):
-                trial(engine,case,base,slot,pos)
+                legacy_trial(engine,case,base,slot,pos)
     elif stage == 4:
         for slot in branches("amb",pos.get("h1")):
             auto = load(case,slot)["first"]

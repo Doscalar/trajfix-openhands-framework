@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import plan
+import legacy_plan as plan
 import analysis
 import offline_budget as ob
 import runner
@@ -72,17 +72,17 @@ class OfflineBudget(unittest.TestCase):
             runner.trials(None,None,None,5,{},None)
         self.assertFalse(hasattr(runner,"capped"))
 
-    def test_e1_slots_and_e6_repeats_unchanged(self):
+    def test_new_e1_slots_and_legacy_e6_repeats(self):
         with tempfile.TemporaryDirectory() as td:
             case=Path(td)
             e=SimpleNamespace(task="test",trace=lambda _: {})
             anchors={k:dict(step=i)for i,k in enumerate("hjk",4)}
-            with patch.dict(sys.modules,{"engine":SimpleNamespace(locate=lambda *a: anchors)}), \
+            with patch.dict(sys.modules,{"engine":SimpleNamespace(locate=lambda *a: anchors),
+                    "paper_repair":SimpleNamespace(PrefixMismatch=RuntimeError)}), \
                     patch.object(runner,"trial") as mock:
-                runner.trials(e,case,{},1,{},dict(id="ab"))
+                runner.trials(e,case,dict(stop="finish",passed=False),1,{},dict(id="ab"))
                 self.assertEqual([a.args[3] for a in mock.call_args_list],
-                    ["resample1","resample2","resample3","trajfix1","trajfix2","trajfix3",
-                     "h1","h2","h3","j1","k1"])
+                    ["trajfix1","h1","h2","j1","j2"])
             with patch.object(runner,"branch") as mock, patch.object(runner,"load",return_value={
                     "first":{"passed":False,"stop":"finish"}}):
                 runner.trials(e,case,{},6,{},dict(id="ab"),repeat=dict(slot="h1"))
@@ -137,7 +137,7 @@ class OfflineBudget(unittest.TestCase):
             save(c/"positions.json",pos)
             save(c/"locator/private/requests/anchors.json",read(c/"base/private/requests/example.json"))
             for slot in (*plan.branches("resample"),*plan.branches("trajfix"),*plan.SLOTS):
-                runner.trial(e,c,base,slot,pos)
+                runner.legacy_trial(e,c,base,slot,pos)
             runner.trials(e,c,base,2,{},item)
             for s in (1,2,5):
                 save(c/f"done{s}.json",{})

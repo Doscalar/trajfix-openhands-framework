@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import plan
+import legacy_plan as plan
 import cohort
 import runner
 import contexts
@@ -172,9 +172,9 @@ class Suite(unittest.TestCase):
                 pos=plan.positions({a:{"step":h+j}for j,a in enumerate("hjk")},n)
                 save(c/"positions.json",pos)
                 for k in (*plan.branches("resample"),*plan.branches("trajfix"),*plan.SLOTS):
-                    runner.trial(e,c,base,k,pos)
+                    runner.legacy_trial(e,c,base,k,pos)
                 before=e.actions
-                runner.trial(e,c,base,"h1",pos)
+                runner.legacy_trial(e,c,base,"h1",pos)
                 self.assertEqual(before,e.actions)
                 for stage in (2,3,4):
                     runner.trials(e,c,base,stage,{},item)

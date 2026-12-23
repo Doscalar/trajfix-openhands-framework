@@ -7,7 +7,8 @@ from pathlib import Path
 import sys
 import tempfile
 
-from plan import ROOT, SEED, branches, success, seed_for
+from plan import ROOT, SEED, success, seed_for
+from legacy_plan import branches
 from task import digest, read, save
 from inputs import freeze
 from runner import load
@@ -94,6 +95,8 @@ def selections(solved, pools, meta):
 
 
 def export(out):
+    if (out/"protocol.e1.json").exists() or "e1" in read(out/"protocol.json"):
+        raise ValueError("Historical training selections cannot use a five-branch E1.")
     from study4000 import members
     accepted = members(out)
     if not (out/"stage0.json").is_file():

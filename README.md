@@ -1,19 +1,19 @@
-# 1214Version ｜ AMB 4000 题实验
+# 1214Version ｜ 4000 题首跑与五分支修复
 
-**给执行 Agent**　从 [4000 题运行手册](experiments/amb4000/README.md) 开始。当前批次执行 0–8、11、12，跳过 9 和 10。题单、候补、数据版本和校验和在 [external4000_v1](experiments/amb4000/external4000_v1)。本次统一用 1214 教师，4000 题全部重新首跑。h ≤ 3 使用 HHH，h > 3 使用 HJK。
+当前入口是 [实验 0 和实验 1 运行手册](experiments/amb4000/README.md)。实验 0 继续原来的 4000 题和 1214 教师配置。实验 1 对每道正式提交并评分失败的题采集 TrajFix-A、h1、h2、j1、j2，保留全部中间结果。所有失败题都采集相同的分支，包含仅回归失败的题。
 
-**实验 5 已改为纯离线分析**。沿用原批次的 `AMB_RUN`，运行 `bash experiments/amb4000/run.sh budget` 即可从实验 1 和 2 的已存记录生成 Token、费用和提交次数曲线。无需 API、容器或 GPU。详见[预算截断与旧版续跑说明](experiments/amb4000/README.md#offline-e5)。
+**已经在跑实验 0**　让原进程完成并退出后，在相同检出目录、相同 `AMB_RUN` 和原模型环境中执行以下命令。若尚未完成，请先按[手册](experiments/amb4000/README.md#resume)恢复实验 0。
 
 ```bash
-bash experiments/amb4000/run.sh plan
-bash experiments/amb4000/run.sh setup
-bash experiments/amb4000/run.sh sources
-# 按手册配置运行号和 API。只跑 0–8 时执行以下两行，其他采集阶段会产生费用。
-bash experiments/amb4000/run.sh prepare
-bash experiments/amb4000/run.sh run --through 8
+git pull --ff-only origin 1214Version
+sha256sum -c ARCHIVE.sha256
+bash experiments/amb4000/run.sh status
+bash experiments/amb4000/run.sh e1
 ```
 
-第一次准备请预留足够的镜像缓存和训练空间。已有配对实验原始结果的 PR 是历史快照，不能作为本批成绩。
+`e1` 会调用教师 API，只读取已完成的首跑，不调用学生训练或评测。TrajFix-A 连续纠正最多四轮。四条回退分支分别自主探索，失败后各自最多纠正两轮。每题最多 16 次新增提交，成功只结束当前分支。实验 1 不决定 hh、hj、jj 组合，待采集后离线分析。
+
+新批次请从[准备与启动](experiments/amb4000/README.md#setup)开始。旧版十一分支数据和已发布配对实验仅用于历史复核，详见[历史流程](experiments/amb4000/README.md#history)。
 
 ---
 
